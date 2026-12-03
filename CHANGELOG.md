@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.2.0 — 2026-12-03
+
+### Added
+
+- `SYMPRESS_NGINX_CACHE_PREWARM_ORIGIN`: send prewarm and sitemap requests to an internal Nginx address (for example `http://127.0.0.1:8080`) when a proxy in front of the site requires a login. Constant only; same-origin checks, redirect validation and time limits are unchanged.
+
 ## 1.1.5 — 2026-12-03
 
 ### Fixed
