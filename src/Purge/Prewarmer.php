@@ -113,10 +113,9 @@ final readonly class Prewarmer
                 while (true) {
                     $visited[$target] = true;
                     try {
-                        $response = $this->http->request('GET', $target, [
-                            'headers'       => [
-                                'User-Agent' => 'SymPress Nginx Cache Prewarmer',
-                            ],
+                        [$requestUrl, $headers] = $this->urls->prewarmRequest($target);
+                        $response = $this->http->request('GET', $requestUrl, [
+                            'headers'       => ['User-Agent' => 'SymPress Nginx Cache Prewarmer', ...$headers],
                             'max_redirects' => 0,
                             'timeout'       => 5,
                             'max_duration'  => 5,

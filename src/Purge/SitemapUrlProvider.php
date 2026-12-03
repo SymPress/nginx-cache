@@ -115,7 +115,8 @@ final readonly class SitemapUrlProvider
     {
         $started = $this->clock->highResolutionTimestamp();
         try {
-            $response = $this->http->request('GET', $url, ['max_redirects' => 0, 'timeout' => 5, 'max_duration' => 5, 'buffer' => false]);
+            [$requestUrl, $headers] = $this->policy->prewarmRequest($url);
+            $response = $this->http->request('GET', $requestUrl, ['headers' => $headers, 'max_redirects' => 0, 'timeout' => 5, 'max_duration' => 5, 'buffer' => false]);
             $status = $response->getStatusCode();
             if ($status !== 200) {
                 throw new SitemapDiscoveryFailure(sprintf('Sitemap HTTP %d.', $status));

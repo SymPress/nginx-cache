@@ -18,6 +18,27 @@ final readonly class UrlPolicy
         return $normalized;
     }
 
+    /**
+     * Sends an already validated same-origin URL to the server-configured internal address.
+     *
+     * @return array{string, array<string, string>} Request URL and extra headers.
+     */
+    public function prewarmRequest(string $url): array
+    {
+        $origin = defined('SYMPRESS_NGINX_CACHE_PREWARM_ORIGIN') ? constant('SYMPRESS_NGINX_CACHE_PREWARM_ORIGIN') : null;
+        $parts = $this->parseUrl($url);
+        // A bare scheme, host and port only: no credentials, path or query.
+        if (!is_string($origin) || !is_array($parts) || preg_match('~^https?://(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::[0-9]{1,5})?$~iD', $origin) !== 1) {
+            return [$url, []];
+        }
+        $host = (string) ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . (string) $parts['port'] : '');
+
+        return [
+            $origin . (string) ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . (string) $parts['query'] : ''),
+            ['Host' => $host, 'X-Forwarded-Proto' => (string) ($parts['scheme'] ?? 'https')],
+        ];
+    }
+
     public function normalizeRemoteEndpoint(mixed $url): string
     {
         $normalized = $this->normalizeHttpUrl($url, true);
