@@ -124,7 +124,17 @@ most five reasons and a timestamp) is kept in the non-autoloaded
 deleted by the next successful discovery.
 While follow-up work is exhausted, the admin notice also names that failure. A site
 behind HTTP Basic Auth answers the unauthenticated sitemap request with 401 on
-every retry; disable sitemap discovery there before running `side-effects retry`.
+every retry; disable sitemap discovery there before running `side-effects retry`,
+or set `SYMPRESS_NGINX_CACHE_PREWARM_ORIGIN`.
+
+`SYMPRESS_NGINX_CACHE_PREWARM_ORIGIN` (PHP constant only, for example
+`http://127.0.0.1:8080`) sends prewarm and sitemap requests to an internal Nginx
+address, bypassing a proxy that asks for a login. Only scheme, host and port are
+accepted; any other value is ignored. URLs are still checked against the site
+origin first, redirects are revalidated per hop, and the request carries the
+public `Host` and `X-Forwarded-Proto`. The cache entries match those of visitors
+only if that Nginx derives the same `$scheme` and `$host` for both. Cache probes
+keep using the public URL.
 
 `MultisiteMapGenerator::refresh()` handles site creation/update/deletion and
 admin initialization. Without the private `SYMPRESS_NGINX_CACHE_MULTISITE_MAP_FILE`
