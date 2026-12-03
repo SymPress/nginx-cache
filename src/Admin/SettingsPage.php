@@ -12,6 +12,7 @@ use SymPress\NginxCache\Inspection\PageCoverageInspector;
 use SymPress\NginxCache\Purge\CacheManager;
 use SymPress\NginxCache\Purge\PurgeQueueProcessor;
 use SymPress\NginxCache\Purge\PurgeSideEffectProcessor;
+use SymPress\NginxCache\Purge\SitemapUrlProvider;
 use SymPress\NginxCache\Security\Capabilities;
 use SymPress\NginxCache\Settings\CachePolicy;
 use SymPress\NginxCache\Settings\CompatibilitySettings;
@@ -194,8 +195,16 @@ final readonly class SettingsPage
 
     public function renderAdminNotice(): void
     {
-        if (current_user_can(self::CAPABILITY) && get_option(PurgeSideEffectProcessor::HEALTH_OPTION, '') !== '') {
-            $this->renderNotice(__('External cache follow-up work needs attention. Local purges remain active. Inspect wp nginx-cache side-effects details and retry after resolving the provider error.', WordPressCacheSettings::TEXT_DOMAIN), 'warning');
+        $attention = (string) get_option(PurgeSideEffectProcessor::HEALTH_OPTION, '');
+        if (current_user_can(self::CAPABILITY) && $attention !== '') {
+            /* translators: %s: Queue state, for example "exhausted". */
+            $message = sprintf(__('External cache follow-up work needs attention (%s). Local purges remain active. Inspect wp nginx-cache side-effects details and retry after resolving the cause.', WordPressCacheSettings::TEXT_DOMAIN), $attention);
+            $failure = $attention === 'exhausted' ? SitemapUrlProvider::lastFailure() : null;
+            if ($failure !== null && $failure['errors'] !== []) {
+                /* translators: %s: Sitemap URL and failure reason. */
+                $message .= ' ' . sprintf(__('Last sitemap failure: %s', WordPressCacheSettings::TEXT_DOMAIN), $failure['errors'][0]);
+            }
+            $this->renderNotice($message, 'warning');
         }
         foreach ($this->queue->inspect() as $task) {
             if (current_user_can(self::CAPABILITY) && $task['exhausted'] === true) {

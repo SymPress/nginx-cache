@@ -6,7 +6,9 @@ use SymPress\Kernel\Hook\HookCompilerPass;
 use SymPress\Kernel\Hook\HookLoader;
 use SymPress\NginxCache\Admin\SettingsPage;
 use SymPress\NginxCache\Purge\CacheManager;
+use SymPress\NginxCache\Purge\PurgeSideEffectProcessor;
 use SymPress\NginxCache\Purge\PurgeUrlCollector;
+use SymPress\NginxCache\Purge\SitemapUrlProvider;
 use SymPress\NginxCache\Settings\CachePolicy;
 use SymPress\NginxCache\Settings\CompatibilitySettings;
 use SymPress\NginxCache\Settings\WordPressCacheSettings;
@@ -54,6 +56,20 @@ foreach ([WordPressCacheSettings::OPTION_PREWARM_ENABLED, WordPressCacheSettings
     check($preloadFields > 0 && $preloadFields === $adminXpath->query(sprintf('//section[@data-sympress-panel="preload"]//*[@name="%s"]', $preloadOption))->length, 'preload setting is only rendered in the Preload tab: ' . $preloadOption);
 }
 check($adminXpath->query('//section[@data-sympress-panel="dashboard"]//*[@data-sympress-tab-jump="preload"]')->length === 1, 'dashboard links to the central preload configuration');
+
+// Issue #73: the follow-up notice names the queue state and the recorded sitemap failure.
+$followUpNotice = static function (string $state) use ($container): string {
+    update_option(PurgeSideEffectProcessor::HEALTH_OPTION, $state);
+    ob_start();
+    $container->get(SettingsPage::class)->renderAdminNotice();
+    return (string) ob_get_clean();
+};
+check(str_contains($followUpNotice('exhausted'), '(exhausted)') && !str_contains($followUpNotice('exhausted'), 'sitemap'), 'follow-up notice names the queue state and no sitemap failure when none is recorded');
+update_option(SitemapUrlProvider::FAILURE_OPTION, ['failed_at' => 1, 'errors' => [home_url('/wp-sitemap.xml') . ': Sitemap HTTP 401.']]);
+check(str_contains($followUpNotice('exhausted'), 'Sitemap HTTP 401.'), 'exhausted follow-up notice shows the recorded sitemap failure');
+check(!str_contains($followUpNotice('storage-error'), 'Sitemap HTTP 401.'), 'storage failure notice does not blame the sitemap');
+delete_option(SitemapUrlProvider::FAILURE_OPTION);
+delete_option(PurgeSideEffectProcessor::HEALTH_OPTION);
 
 update_option(CompatibilitySettings::PREFIX . 'purge_backend', 'redis');
 $dryResult = $container->get(CacheManager::class)->purgeConfiguredPath(PurgeRequest::full(dryRun: true, prewarm: true));
