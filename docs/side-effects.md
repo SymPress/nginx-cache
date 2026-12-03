@@ -122,6 +122,9 @@ most five reasons and a timestamp) is kept in the non-autoloaded
 `sympress_nginx_cache_sitemap_discovery_failure` option, exposed as
 `sitemap_discovery_failure` in side-effect details and `prewarm` diagnostics, and
 deleted by the next successful discovery.
+While follow-up work is exhausted, the admin notice also names that failure. A site
+behind HTTP Basic Auth answers the unauthenticated sitemap request with 401 on
+every retry; disable sitemap discovery there before running `side-effects retry`.
 
 `MultisiteMapGenerator::refresh()` handles site creation/update/deletion and
 admin initialization. Without the private `SYMPRESS_NGINX_CACHE_MULTISITE_MAP_FILE`
