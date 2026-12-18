@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.2.1 — 2026-12-18
+
+- Update affected Symfony components in the lock file to 8.1.15. Require a patched Symfony HTTP client for outbound requests. Update locked Predis to 3.8.1.
+
 ## 1.2.0 — 2026-12-03
 
 ### Added
