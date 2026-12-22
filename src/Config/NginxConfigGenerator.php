@@ -167,9 +167,13 @@ final readonly class NginxConfigGenerator
             '}',
             '',
         ];
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Parse the configured absolute site URL without requiring WordPress in unit tests.
+        $port = function_exists('home_url') ? parse_url(home_url('/'), PHP_URL_PORT) : null;
         $fastcgi = [
             '# Add inside the PHP/FastCGI location:',
             '# Place after include fastcgi_params so PHP receives the same canonical request as the cache key.',
+            '# $host has no port: a foreign port in the Host header must not reach WordPress and cache a redirect for everyone.',
+            sprintf('fastcgi_param HTTP_HOST $host%s;', is_int($port) ? ':' . $port : ''),
             'fastcgi_param QUERY_STRING $sympress_cache_query_string;',
             'fastcgi_param REQUEST_URI $sympress_cache_request_uri;',
             'fastcgi_cache WORDPRESS;',
