@@ -6,6 +6,7 @@ namespace SymPress\NginxCache\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use SymPress\NginxCache\Config\BypassRuleProvider;
 use SymPress\NginxCache\Config\NginxConfigGenerator;
 use SymPress\NginxCache\Key\CacheKeyStrategy;
@@ -38,6 +39,18 @@ final class NginxConfigGeneratorTest extends TestCase
         self::assertStringNotContainsString('$http_x_forwarded_proto|$scheme', $config);
         self::assertStringNotContainsString('fastcgi_cache_valid 200 301 302', $config);
         self::assertStringNotContainsString('sympress_consent', $config);
+    }
+
+    #[RunInSeparateProcess]
+    #[TestWith(['https://example.test', '$host'])]
+    #[TestWith(['https://example.test:8443', '$host:8443'])]
+    public function testPhpReceivesTheCacheKeyHostWithOnlyTheConfiguredPort(string $home, string $expected): void
+    {
+        define('HOME_FIXTURE', $home);
+        require __DIR__ . '/Fixtures/home-url-functions.php';
+        $generator = new NginxConfigGenerator(new WordPressCacheSettings('/var/cache/nginx/wordpress'), new BypassRuleProvider(), new CacheKeyStrategy());
+
+        self::assertStringContainsString("\nfastcgi_param HTTP_HOST " . $expected . ";\n", $generator->generate(context: 'fastcgi'));
     }
 
     public function testUnsafeCachePathCannotInjectDirectives(): void
