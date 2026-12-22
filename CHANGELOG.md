@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.2.2 — 2026-12-23
+
+### Security
+
+- Pass the host of the cache key to PHP in the generated FastCGI include, with only the port configured in the site address. Previously a request with a foreign port in the `Host` header could store a redirect for all visitors. Regenerate the FastCGI include, reload Nginx and purge the cache to activate this change.
+
 ## 1.2.1 — 2026-12-18
 
 - Update affected Symfony components in the lock file to 8.1.15. Require a patched Symfony HTTP client for outbound requests. Update locked Predis to 3.8.1.
