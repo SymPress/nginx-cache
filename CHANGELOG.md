@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.2.5 — 2026-12-23
+
+- Keep the page cache when a spam or pending comment arrives or is deleted, when someone requests a password reset, and when only the WordPress user cache is cleaned. Visitors could empty post, home and author pages with these requests. Approving, editing and removing approved comments still purges, and so do profile changes and deleted users. Add `clean_user_cache` through `sympress_nginx_cache_purge_actions` if a plugin relies on it.
+
 ## 1.2.4 — 2026-12-23
 
 ### Security
