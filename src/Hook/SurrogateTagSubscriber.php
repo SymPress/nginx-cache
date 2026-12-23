@@ -136,11 +136,14 @@ final class SurrogateTagSubscriber
         $uri = is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '/';
         $uri = function_exists('wp_unslash') ? (string) wp_unslash($uri) : $uri;
 
-        if (function_exists('home_url')) {
-            return (string) home_url($uri);
+        // REQUEST_URI already contains the path of a subdirectory install, so take only the origin.
+        $home = function_exists('home_url') ? wp_parse_url((string) home_url()) : false;
+
+        if (!is_array($home) || !isset($home['scheme'], $home['host'])) {
+            return '';
         }
 
-        return '';
+        return $home['scheme'] . '://' . $home['host'] . (isset($home['port']) ? ':' . $home['port'] : '') . $uri;
     }
 
     private function requestHasAuthorization(): bool
