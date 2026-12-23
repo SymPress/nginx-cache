@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.2.8 — 2026-12-23
+
+- Read the purge queue for the admin notice only for users who may manage the cache.
+
 ## 1.2.7 — 2026-12-23
 
 - Report a purge as successful when only the tag index cleanup fails, for example because another process holds its lock. The purge was recorded as failed and its follow-up work was lost.
