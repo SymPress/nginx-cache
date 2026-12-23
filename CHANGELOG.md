@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.2.4 — 2026-12-23
+
+### Security
+
+- Bypass the cache for requests with an `X-HTTP-Method-Override` header or a request body. With the headless profile, which caches the REST API, such a request could store an empty or altered response for everyone. Regenerate the HTTP include and reload Nginx to activate this change, and purge the cache on headless sites.
+
 ## 1.2.3 — 2026-12-23
 
 ### Security
