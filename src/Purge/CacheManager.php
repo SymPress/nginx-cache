@@ -43,7 +43,13 @@ final readonly class CacheManager
 
         if ($result->successful && !$result->dryRun) {
             if (!$result->partial) {
-                $this->syncTagIndex($result);
+                try {
+                    $this->syncTagIndex($result);
+                } catch (\RuntimeException $error) {
+                    // The cache files are gone. A leftover index row only purges a URL that is no longer cached.
+                    // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Credential-free operational signal.
+                    error_log('SymPress Nginx Cache: tag index cleanup skipped (' . get_debug_type($error) . '); the purge itself succeeded.');
+                }
             }
             $queuedSideEffects = $this->sideEffects->enqueue($result, $request);
 

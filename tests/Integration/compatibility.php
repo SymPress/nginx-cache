@@ -13,7 +13,10 @@ use SymPress\NginxCache\Purge\SitemapUrlProvider;
 use SymPress\NginxCache\Settings\CachePolicy;
 use SymPress\NginxCache\Settings\CompatibilitySettings;
 use SymPress\NginxCache\Settings\WordPressCacheSettings;
+use SymPress\NginxCache\Support\MutationLockUnavailable;
+use SymPress\NginxCache\Surrogate\TagIndexRepository;
 use SymPress\NginxCache\Value\PurgeRequest;
+use SymPress\NginxCache\Value\PurgeResult;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
@@ -71,6 +74,23 @@ check(str_contains($followUpNotice('exhausted'), 'Sitemap HTTP 401.'), 'exhauste
 check(!str_contains($followUpNotice('storage-error'), 'Sitemap HTTP 401.'), 'storage failure notice does not blame the sitemap');
 delete_option(SitemapUrlProvider::FAILURE_OPTION);
 delete_option(PurgeSideEffectProcessor::HEALTH_OPTION);
+
+// Another process holds the tag index lock while this purge succeeds.
+$mainDatabase = $GLOBALS['wpdb'];
+$otherDatabase = new wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST);
+$otherDatabase->set_prefix($mainDatabase->base_prefix);
+$GLOBALS['wpdb'] = $otherDatabase;
+try {
+    $lockedPurge = testMutex()->synchronized(TagIndexRepository::LEGACY_OPTION, static function () use ($container, $mainDatabase): PurgeResult {
+        $GLOBALS['wpdb'] = $mainDatabase;
+        return $container->get(CacheManager::class)->purgeConfiguredPath(PurgeRequest::full());
+    });
+} catch (MutationLockUnavailable) {
+    $lockedPurge = null;
+} finally {
+    $GLOBALS['wpdb'] = $mainDatabase;
+}
+check($lockedPurge?->successful === true, 'a locked tag index does not turn a finished purge into a failure');
 
 // With WordPress in a subdirectory, REQUEST_URI already carries the home path.
 $subdirectoryHome = static fn (): string => 'https://example.test:8443/blog';
