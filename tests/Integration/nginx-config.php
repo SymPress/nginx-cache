@@ -94,9 +94,15 @@ NGINX);
         ['GET', '/', ['Cookie' => 'woocommerce_items_in_cart=1'], '1|/|'],
         ['GET', '/', ['Authorization' => 'Bearer fixture'], '1|/|'],
         ['POST', '/', [], '1|/|'],
+        // WordPress lets this header and a JSON body change a REST response, but neither is part of the cache key.
+        ['GET', '/', ['X-HTTP-Method-Override' => 'HEAD'], '1|/|'],
+        ['GET', '/', ['Content-Type' => 'application/json'], '1|/|', '{"per_page":1}'],
+        ['GET', '/', ['Content-Type' => 'application/json'], '1|/|', static fn (): Generator => yield '{"per_page":1}'],
+        ['GET', '/', ['Content-Length' => '0'], '0|/|'],
     ];
-    foreach ($cases as [$method, $path, $headers, $expected]) {
-        $actual = $http->request($method, 'http://' . $address . $path, ['headers' => $headers])->getContent();
+    foreach ($cases as $case) {
+        [$method, $path, $headers, $expected] = $case;
+        $actual = $http->request($method, 'http://' . $address . $path, ['headers' => $headers, 'body' => $case[4] ?? ''])->getContent();
         if ($actual !== $expected) {
             throw new RuntimeException(sprintf('Nginx map regression for %s %s: expected %s, got %s.', $method, $path, $expected, $actual));
         }
@@ -118,7 +124,7 @@ NGINX);
             throw new RuntimeException('The real Nginx metrics log contains unexpected fields: ' . json_encode($fields, JSON_THROW_ON_ERROR));
         }
     }
-    echo 'PASS: Nginx created the cache root; 9 real HTTP cases verify maps; JSON metrics preserve access logs and exclude non-cache requests.' . PHP_EOL;
+    echo 'PASS: Nginx created the cache root; 13 real HTTP cases verify maps; JSON metrics preserve access logs and exclude non-cache requests.' . PHP_EOL;
 } finally {
     if ($process instanceof Process) {
         $process->stop(2);
