@@ -830,6 +830,39 @@ try {
     check($queue->count() === 1 && !$queue->all()[0]->requiresFullPurge(), 'comment hook queues a selective request');
     wp_set_current_user(0);
     $queue->process(static fn (): bool => true);
+    // Runs a real WordPress operation and tells whether its hooks requested a purge.
+    $purges = static function (callable $operation) use ($settings, $manager, $processor, $collector, $queue): bool {
+        $observer = new \SymPress\NginxCache\Hook\AutomaticPurgeSubscriber($settings, $manager, $processor, $collector, new \SymPress\NginxCache\Purge\PurgeRequestMerger());
+        $observer->register();
+        $operation();
+        $observer->flushPending();
+        $requested = $queue->count() > 0;
+        $queue->process(static fn (): bool => true);
+        return $requested;
+    };
+    $_SERVER['REMOTE_ADDR'] = '192.0.2.1';
+    add_filter('wp_is_comment_flood', '__return_false', 99);
+    $comments = [];
+    foreach (['spam' => false, '0' => false, '1' => true] as $approval => $expected) {
+        $approve = static fn (): string => (string) $approval;
+        add_filter('pre_comment_approved', $approve, 99);
+        $actual = $purges(static function () use (&$comments, $approval, $published): void {
+            $comments[$approval] = wp_new_comment(['comment_post_ID' => $published, 'comment_content' => 'Fixture ' . $approval, 'comment_author' => 'Fixture', 'comment_author_email' => $approval . '@example.test', 'comment_author_url' => '', 'comment_type' => 'comment', 'user_id' => 0], true);
+        });
+        remove_filter('pre_comment_approved', $approve, 99);
+        check(is_int($comments[$approval]), 'fixture comment with approval ' . $approval . ' is stored');
+        check($actual === $expected, 'new comment with approval ' . $approval . ($expected ? ' purges its post' : ' leaves the page cache alone'));
+    }
+    check($purges(static fn () => wp_update_comment(['comment_ID' => $comments['1'], 'comment_content' => 'Edited fixture'])), 'editing an approved comment purges its post');
+    check(!$purges(static fn () => wp_delete_comment($comments['spam'], true)), 'deleting spam leaves the page cache alone');
+    check($purges(static fn () => wp_set_comment_status($comments['0'], 'approve')), 'approving a comment purges its post');
+    check($purges(static fn () => wp_set_comment_status($comments['0'], 'spam')), 'marking an approved comment as spam purges its post');
+    check($purges(static fn () => wp_delete_comment($comments['1'], true)), 'deleting an approved comment purges its post');
+    $author = wp_insert_user(['user_login' => 'purge-author', 'user_pass' => wp_generate_password(), 'user_email' => 'purge-author@example.test']);
+    check(!$purges(static fn () => get_password_reset_key(get_userdata($author))), 'a requested password reset leaves the page cache alone');
+    check(!$purges(static fn () => wp_set_password(wp_generate_password(), $author)), 'a new password leaves the page cache alone');
+    check($purges(static fn () => wp_update_user(['ID' => $author, 'display_name' => 'Renamed author'])), 'a changed display name purges author pages');
+    check($purges(static fn () => wp_delete_user($author)), 'deleting a user purges author pages');
     update_option($settings::OPTION_QUEUE_ENABLED, 0);
     $invalidRoot = static fn (): string => 'invalid-relative-root-fixture';
     add_filter('sympress_nginx_cache_path', $invalidRoot);
