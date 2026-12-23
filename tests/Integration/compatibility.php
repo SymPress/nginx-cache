@@ -5,6 +5,7 @@ declare(strict_types=1);
 use SymPress\Kernel\Hook\HookCompilerPass;
 use SymPress\Kernel\Hook\HookLoader;
 use SymPress\NginxCache\Admin\SettingsPage;
+use SymPress\NginxCache\Hook\SurrogateTagSubscriber;
 use SymPress\NginxCache\Purge\CacheManager;
 use SymPress\NginxCache\Purge\PurgeSideEffectProcessor;
 use SymPress\NginxCache\Purge\PurgeUrlCollector;
@@ -24,7 +25,7 @@ $container = new ContainerBuilder();
 (new YamlFileLoader($container, new FileLocator(dirname(__DIR__, 2) . '/Resources/config')))->load('services.yaml');
 $container->register(HookLoader::class, HookLoader::class)->setPublic(true);
 $container->addCompilerPass(new HookCompilerPass());
-foreach ([CacheManager::class, PurgeUrlCollector::class, CompatibilitySettings::class, SettingsPage::class] as $service) {
+foreach ([CacheManager::class, PurgeUrlCollector::class, CompatibilitySettings::class, SettingsPage::class, SurrogateTagSubscriber::class] as $service) {
     $container->getDefinition($service)->setPublic(true);
 }
 $container->register(HttpClientInterface::class)->setSynthetic(true)->setPublic(true);
@@ -70,6 +71,16 @@ check(str_contains($followUpNotice('exhausted'), 'Sitemap HTTP 401.'), 'exhauste
 check(!str_contains($followUpNotice('storage-error'), 'Sitemap HTTP 401.'), 'storage failure notice does not blame the sitemap');
 delete_option(SitemapUrlProvider::FAILURE_OPTION);
 delete_option(PurgeSideEffectProcessor::HEALTH_OPTION);
+
+// With WordPress in a subdirectory, REQUEST_URI already carries the home path.
+$subdirectoryHome = static fn (): string => 'https://example.test:8443/blog';
+add_filter('pre_option_home', $subdirectoryHome);
+$previousUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/blog/article/?page=2';
+$indexedUrl = (new ReflectionMethod(SurrogateTagSubscriber::class, 'currentUrl'))->invoke($container->get(SurrogateTagSubscriber::class));
+check($indexedUrl === 'https://example.test:8443/blog/article/?page=2', 'tag index stores the requested URL of a subdirectory install');
+$_SERVER['REQUEST_URI'] = $previousUri;
+remove_filter('pre_option_home', $subdirectoryHome);
 
 update_option(CompatibilitySettings::PREFIX . 'purge_backend', 'redis');
 $dryResult = $container->get(CacheManager::class)->purgeConfiguredPath(PurgeRequest::full(dryRun: true, prewarm: true));
