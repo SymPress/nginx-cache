@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.2.3 — 2026-12-23
+
+### Security
+
+- Check the purge capability in a permission callback of the REST purge route. WordPress matches routes case-insensitively, so a differently spelled route skipped the check: a user who may manage the cache of one site could purge the whole network.
+
 ## 1.2.2 — 2026-12-23
 
 ### Security
