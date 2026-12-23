@@ -174,6 +174,7 @@ final class WordPressOptionLockStore implements BlockingStoreInterface
         if ($query === null) {
             throw new \RuntimeException('Lock query preparation failed.');
         }
+        // @phpstan-ignore sympress.preparedSql (Prepared above; checked for null first.)
         $affected = $database->query($query);
         if ($affected === false) {
             throw new \RuntimeException('Lock insertion failed.');
@@ -207,6 +208,7 @@ final class WordPressOptionLockStore implements BlockingStoreInterface
         if ($query === null) {
             throw new \RuntimeException('Lock query preparation failed.');
         }
+        // @phpstan-ignore sympress.preparedSql (Prepared above; checked for null first.)
         $affected = $database->query($query);
         wp_cache_delete($option, 'options');
         wp_cache_delete('notoptions', 'options');

@@ -27,6 +27,7 @@ final readonly class UninstallPolicy
         delete_option(WordPressCacheSettings::OPTION_PATH);
         delete_option(WordPressCacheSettings::OPTION_AUTO_PURGE);
         $query = $database->prepare('DROP TABLE IF EXISTS %i', $database->prefix . TagIndexRepository::TABLE_SUFFIX);
+        // @phpstan-ignore sympress.preparedSql (Prepared above; checked for null first.)
         if ($query === null || $database->query($query) === false) {
             throw new \RuntimeException('Unable to remove the tag index.');
         }

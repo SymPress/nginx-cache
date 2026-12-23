@@ -110,6 +110,7 @@ final readonly class TagIndexMaintenance
         if ($query === null) {
             throw new \RuntimeException('Tag index maintenance failed.');
         }
+        // @phpstan-ignore sympress.preparedSql (Private helper; every caller passes prepared or constant SQL.)
         $result = $db->query($query);
         if ($result === false) {
             throw new \RuntimeException('Tag index maintenance failed.');

@@ -8,3 +8,7 @@ parameters:
     bootstrapFiles:
         - vendor/autoload.php
     treatPhpDocTypesAsCertain: false
+
+rules:
+    # Shared rule: wpdb only runs constant or prepared SQL.
+    - SymPress\Qa\PHPStan\Rules\PreparedSqlRule
