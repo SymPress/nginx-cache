@@ -20,6 +20,7 @@ use SymPress\NginxCache\Value\PurgeResult;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -76,6 +77,9 @@ delete_option(SitemapUrlProvider::FAILURE_OPTION);
 delete_option(PurgeSideEffectProcessor::HEALTH_OPTION);
 
 // Another process holds the tag index lock while this purge succeeds.
+$lockedPurgePath = sys_get_temp_dir() . '/sympress-nginx-locked-index-' . bin2hex(random_bytes(6));
+$useLockedPurgePath = static fn (): string => $lockedPurgePath;
+add_filter('sympress_nginx_cache_path', $useLockedPurgePath);
 $mainDatabase = $GLOBALS['wpdb'];
 $otherDatabase = new wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST);
 $otherDatabase->set_prefix($mainDatabase->base_prefix);
@@ -89,6 +93,8 @@ try {
     $lockedPurge = null;
 } finally {
     $GLOBALS['wpdb'] = $mainDatabase;
+    remove_filter('sympress_nginx_cache_path', $useLockedPurgePath);
+    (new Filesystem())->remove($lockedPurgePath);
 }
 check($lockedPurge?->successful === true, 'a locked tag index does not turn a finished purge into a failure');
 
