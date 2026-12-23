@@ -294,6 +294,7 @@ final readonly class TagIndexRepository
         if ($query === null) {
             throw new \RuntimeException('Tag index query preparation failed.');
         }
+        // @phpstan-ignore sympress.preparedSql (Private helper; every caller passes prepared or constant SQL.)
         $result = $this->database()->query($query);
         if ($result === false) {
             throw new \RuntimeException('Tag index database operation failed.');
