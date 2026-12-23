@@ -193,10 +193,10 @@ final readonly class SettingsPage
         exit;
     }
 
-    public function renderAdminNotice(): void
+    private function renderQueueNotices(): void
     {
         $attention = (string) get_option(PurgeSideEffectProcessor::HEALTH_OPTION, '');
-        if (current_user_can(self::CAPABILITY) && $attention !== '') {
+        if ($attention !== '') {
             /* translators: %s: Queue state, for example "exhausted". */
             $message = sprintf(__('External cache follow-up work needs attention (%s). Local purges remain active. Inspect wp nginx-cache side-effects details and retry after resolving the cause.', WordPressCacheSettings::TEXT_DOMAIN), $attention);
             $failure = $attention === 'exhausted' ? SitemapUrlProvider::lastFailure() : null;
@@ -207,10 +207,18 @@ final readonly class SettingsPage
             $this->renderNotice($message, 'warning');
         }
         foreach ($this->queue->inspect() as $task) {
-            if (current_user_can(self::CAPABILITY) && $task['exhausted'] === true) {
+            if ($task['exhausted'] === true) {
                 $this->renderNotice(__('Automatic local purge retries are exhausted. Inspect wp nginx-cache queue details and retry after resolving the cause.', WordPressCacheSettings::TEXT_DOMAIN), 'error');
                 break;
             }
+        }
+    }
+
+    public function renderAdminNotice(): void
+    {
+        // Runs on every admin page, so check the capability before reading any queue.
+        if (current_user_can(self::CAPABILITY)) {
+            $this->renderQueueNotices();
         }
         $notice = $this->pullNotice();
         $message = $notice['message'];

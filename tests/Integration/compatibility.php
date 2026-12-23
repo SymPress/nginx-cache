@@ -76,6 +76,21 @@ check(!str_contains($followUpNotice('storage-error'), 'Sitemap HTTP 401.'), 'sto
 delete_option(SitemapUrlProvider::FAILURE_OPTION);
 delete_option(PurgeSideEffectProcessor::HEALTH_OPTION);
 
+// Every admin page renders the notice; without the capability it must not read the queue.
+$queueReads = 0;
+$countQueueReads = static function (string $query) use (&$queueReads): string {
+    $queueReads += str_contains(stripslashes($query), 'sympress_nginx_cache_queue') ? 1 : 0;
+    return $query;
+};
+add_filter('query', $countQueueReads);
+wp_set_current_user(0);
+$container->get(SettingsPage::class)->renderAdminNotice();
+check($queueReads === 0, 'admin notice reads no purge queue without the capability');
+wp_set_current_user(1);
+$container->get(SettingsPage::class)->renderAdminNotice();
+check($queueReads > 0, 'admin notice still reads the purge queue for administrators');
+remove_filter('query', $countQueueReads);
+
 // Another process holds the tag index lock while this purge succeeds.
 $lockedPurgePath = sys_get_temp_dir() . '/sympress-nginx-locked-index-' . bin2hex(random_bytes(6));
 $useLockedPurgePath = static fn (): string => $lockedPurgePath;
