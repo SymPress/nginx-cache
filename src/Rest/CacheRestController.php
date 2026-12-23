@@ -51,7 +51,7 @@ final readonly class CacheRestController
         register_rest_route(self::NAMESPACE, '/purge', [
             'methods'             => 'POST',
             'callback'            => $this->purge(...),
-            'permission_callback' => $this->permission(...),
+            'permission_callback' => $this->purgePermission(...),
         ]);
 
         register_rest_route(self::NAMESPACE, '/queue/flush', [
@@ -85,27 +85,35 @@ final readonly class CacheRestController
         ]);
     }
 
-    public function permission(?WP_REST_Request $request = null): bool
+    public function permission(WP_REST_Request $request): bool
     {
-        $capability = Capabilities::MANAGE;
-        if ($request !== null && $request->get_method() !== 'GET') {
-            // Cookie clients need a REST nonce. Core authenticates application passwords separately.
-            if (
-                !(($GLOBALS['wp_rest_application_password_status'] ?? null) instanceof \WP_User)
-                && !wp_verify_nonce($request->get_header('X-WP-Nonce') ?? '', 'wp_rest')
-            ) {
-                return false;
-            }
-            if ($request->get_route() === '/' . self::NAMESPACE . '/purge') {
-                try {
-                    $purge = $this->requestFromRest($request);
-                } catch (\InvalidArgumentException) {
-                    return false;
-                }
-                $capability = $purge->scope === PurgeScope::Network ? Capabilities::PURGE_NETWORK : ($purge->requiresFullPurge() ? Capabilities::PURGE_SITE : Capabilities::PURGE_URL);
-            }
+        return $this->authenticated($request) && current_user_can(Capabilities::MANAGE);
+    }
+
+    public function purgePermission(WP_REST_Request $request): bool
+    {
+        if (!$this->authenticated($request)) {
+            return false;
         }
-        return current_user_can($capability);
+        try {
+            $purge = $this->requestFromRest($request);
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+
+        return current_user_can(match (true) {
+            $purge->scope === PurgeScope::Network => Capabilities::PURGE_NETWORK,
+            $purge->requiresFullPurge()           => Capabilities::PURGE_SITE,
+            default                               => Capabilities::PURGE_URL,
+        });
+    }
+
+    /** Cookie clients need a REST nonce for writes. Core authenticates application passwords separately. */
+    private function authenticated(WP_REST_Request $request): bool
+    {
+        return $request->get_method() === 'GET'
+            || ($GLOBALS['wp_rest_application_password_status'] ?? null) instanceof \WP_User
+            || wp_verify_nonce($request->get_header('X-WP-Nonce') ?? '', 'wp_rest') !== false;
     }
 
     public function status(WP_REST_Request $request): WP_REST_Response
