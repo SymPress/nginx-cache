@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.2.7 — 2026-12-23
+
+- Report a purge as successful when only the tag index cleanup fails, for example because another process holds its lock. The purge was recorded as failed and its follow-up work was lost.
+
 ## 1.2.6 — 2026-12-23
 
 - Store the requested URL in the tag index when WordPress runs in a subdirectory. The path was doubled, so tag purges missed these pages. Entries with the old URL disappear with the next full purge.
