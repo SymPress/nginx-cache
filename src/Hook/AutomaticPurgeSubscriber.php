@@ -133,7 +133,6 @@ final class AutomaticPurgeSubscriber
             'clean_post_cache',
             'clean_term_cache',
             'clean_comment_cache',
-            'clean_user_cache',
             'woocommerce_after_product_object_save',
             'woocommerce_reduce_order_stock',
             'woocommerce_update_product',

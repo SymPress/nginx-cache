@@ -51,7 +51,7 @@ final readonly class PurgeUrlCollector
             $urls = [...$urls, ...$this->termUrls($termId)];
         }
 
-        foreach ($this->commentPostIds($hook, $arguments) as $commentPostId) {
+        foreach (CommentHook::postIds($hook, $arguments) as $commentPostId) {
             $affectedPostIds[] = $commentPostId;
             $urls = [...$urls, ...$this->postUrls($commentPostId)];
         }
@@ -122,7 +122,7 @@ final readonly class PurgeUrlCollector
             $tags = [...$tags, ...$this->tags->termTags($termId)];
         }
 
-        foreach ($this->commentPostIds($hook, $arguments) as $commentPostId) {
+        foreach (CommentHook::postIds($hook, $arguments) as $commentPostId) {
             $tags = [...$tags, ...['post:' . $commentPostId, 'rest:post:' . $commentPostId]];
         }
 
@@ -148,7 +148,7 @@ final readonly class PurgeUrlCollector
     {
         $urls = [];
         $post = $this->postId($hook, $arguments);
-        $ids = array_values(array_unique([...($post !== null ? [$post] : []), ...$this->publicProductIds($hook, $arguments), ...$this->commentPostIds($hook, $arguments)]));
+        $ids = array_values(array_unique([...($post !== null ? [$post] : []), ...$this->publicProductIds($hook, $arguments), ...CommentHook::postIds($hook, $arguments)]));
         foreach ($ids as $id) {
             if (function_exists('is_post_publicly_viewable') && !is_post_publicly_viewable($id)) {
                 continue;
@@ -259,10 +259,16 @@ final readonly class PurgeUrlCollector
     /** @param array<mixed> $arguments */
     public function publicMutation(string $hook, array $arguments): bool
     {
+        if ($hook === 'profile_update' && $this->requestsPasswordReset($arguments)) {
+            return false;
+        }
         $id = $this->postId($hook, $arguments);
         if ($id === null) {
-            $comments = $this->commentPostIds($hook, $arguments);
+            $comments = CommentHook::postIds($hook, $arguments);
             if ($comments !== []) {
+                if (!CommentHook::changesApprovedComment($hook, $arguments)) {
+                    return false;
+                }
                 foreach ($comments as $commentPostId) {
                     $post = function_exists('get_post') ? get_post($commentPostId) : null;
                     if (is_object($post) && $post->post_status === 'publish') {
@@ -464,31 +470,16 @@ final readonly class PurgeUrlCollector
     }
 
     /**
+     * Anyone can request a reset for a known account; it stores a new key and changes nothing visible.
+     *
      * @param array<mixed> $arguments
-     * @return list<int>
      */
-    private function commentPostIds(string $hook, array $arguments): array
+    private function requestsPasswordReset(array $arguments): bool
     {
-        if ($hook === 'transition_comment_status') {
-            $comment = $arguments[2] ?? null;
-            return is_object($comment) && isset($comment->comment_post_ID) ? [(int) $comment->comment_post_ID] : [];
-        }
-        if (!in_array($hook, ['comment_post', 'edit_comment', 'delete_comment', 'wp_set_comment_status', 'clean_comment_cache'], true)) {
-            return [];
-        }
-        $ids = [];
-        foreach ((array) ($arguments[0] ?? []) as $commentId) {
-            $comment = function_exists('get_comment') ? get_comment((int) $commentId) : null;
-            if (!is_object($comment)) {
-                $comment = $arguments[1] ?? null;
-            }
-            if (!is_object($comment) || !isset($comment->comment_post_ID)) {
-                continue;
-            }
+        $key = is_array($arguments[2] ?? null) ? $arguments[2]['user_activation_key'] ?? '' : '';
+        $previous = $arguments[1] ?? null;
 
-            $ids[] = (int) $comment->comment_post_ID;
-        }
-        return array_values(array_unique($ids));
+        return $key !== '' && is_object($previous) && $key !== ($previous->user_activation_key ?? '');
     }
 
     /**

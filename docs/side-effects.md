@@ -188,8 +188,8 @@ explicit URL invalidation instead of shared surrogate tags, so Cloudflare also
 receives URLs rather than tags that could invalidate a disabled scope. Once a
 rule is customized, generic post/comment cache-clean hooks are omitted because
 they cannot distinguish edit/delete/comment intent; explicit content hooks and
-comment status transitions retain that context. Unapproved new comments are
-no-ops. Whole-cache modes, imports and the documented queue-overflow full purge
+comment status transitions retain that context. Comments that are neither approved
+now nor were before, such as spam, are no-ops, and so are password reset requests. Whole-cache modes, imports and the documented queue-overflow full purge
 remain whole-cache operations. Use selective mode for the matrix's URL scopes.
 
 `TagIndexRepository::install()` runs at `init` priority 5. It creates the site's
