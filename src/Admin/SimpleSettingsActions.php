@@ -57,6 +57,13 @@ final readonly class SimpleSettingsActions
         } else {
             wp_die(esc_html__('Unknown cache settings action.', WordPressCacheSettings::TEXT_DOMAIN));
         }
+        if ($operation !== 'preview') {
+            // Same hand-over as options.php, which reports this for the advanced view.
+            if (get_settings_errors() === []) {
+                add_settings_error('general', 'settings_updated', __('Settings saved.', WordPressCacheSettings::TEXT_DOMAIN), 'success');
+            }
+            set_transient('settings_errors', get_settings_errors(), 30);
+        }
         wp_safe_redirect($url);
         exit;
     }

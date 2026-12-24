@@ -359,7 +359,7 @@ try {
         \SymPress\NginxCache\Admin\SecretField::render($option);
         $html = ob_get_clean();
         check(str_contains($html, 'value=""') && !str_contains($html, 'fixture-secret-value') && !str_contains($html, 'sympress-secret:v1:'), 'rendered password field contains no plaintext or ciphertext');
-        check(str_contains($html, $option . '_clear'), 'rendered explicit clear control');
+        check(str_contains($html, $option . '_clear') === (get_option($option) !== ''), 'clear control is offered only for a stored secret');
     }
     $_SERVER['HTTP_HOST'] = 'attacker.example';
     $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.66';

@@ -18,54 +18,54 @@ final readonly class CompatibilityFields
     ) {
     }
 
-    public function render(): void
+    public function renderStorage(): void
     {
+        $option = CompatibilitySettings::PREFIX . 'purge_backend';
         ?>
         <div class="sympress-card sympress-form-card">
-            <h3><?php echo esc_html__('Purge backend', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+            <h3><?php echo esc_html__('Cache storage', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
             <label class="sympress-field">
-                <span class="sympress-field__label"><?php echo esc_html__('Cache storage', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                <select name="<?php echo esc_attr(CompatibilitySettings::PREFIX . 'purge_backend'); ?>" <?php FieldOwnership::attributes(CompatibilitySettings::PREFIX . 'purge_backend'); ?>>
+                <span class="sympress-field__label"><?php echo esc_html__('Purge backend', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                <select data-sympress-backend-select name="<?php echo esc_attr($option); ?>" <?php FieldOwnership::attributes($option); ?>>
                     <?php foreach (['local_files' => __('Local cache files', WordPressCacheSettings::TEXT_DOMAIN), 'redis' => __('Redis page cache', WordPressCacheSettings::TEXT_DOMAIN), 'http' => __('Nginx GET purge location', WordPressCacheSettings::TEXT_DOMAIN)] as $value => $label) : ?>
                         <option value="<?php echo esc_attr($value); ?>" <?php selected($this->settings->string('purge_backend'), $value); ?>><?php echo esc_html($label); ?></option>
                     <?php endforeach; ?>
                 </select>
+                <span class="sympress-field__description"><?php echo esc_html__('Must match the way your Nginx server stores its cache.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
             </label>
-            <p><?php echo esc_html__('Redis uses a dedicated page-cache prefix. HTTP purges require a protected Nginx location and the remote signing secret. Full HTTP purges also require the configured full-purge endpoint.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-            <?php
-            foreach (
-                [
-                'redis_host'        => __('Redis hostname', WordPressCacheSettings::TEXT_DOMAIN),
-                'redis_port'        => __('Redis port', WordPressCacheSettings::TEXT_DOMAIN),
-                'redis_database'    => __('Redis database', WordPressCacheSettings::TEXT_DOMAIN),
-                'redis_prefix'      => __('Redis page-cache prefix (dedicated to this site)', WordPressCacheSettings::TEXT_DOMAIN),
-                'redis_socket'      => __('Redis Unix socket (optional)', WordPressCacheSettings::TEXT_DOMAIN),
-                'redis_username'    => __('Redis ACL username (optional)', WordPressCacheSettings::TEXT_DOMAIN),
-                'http_purge_prefix' => __('Nginx URL purge prefix', WordPressCacheSettings::TEXT_DOMAIN),
-                ] as $name => $label
-            ) :
-                $numeric = in_array($name, ['redis_port', 'redis_database'], true);
+            <div class="sympress-form-card" data-sympress-backend="redis">
+                <?php
+                $this->renderInput('redis_host', __('Redis hostname', WordPressCacheSettings::TEXT_DOMAIN));
+                $this->renderInput('redis_port', __('Redis port', WordPressCacheSettings::TEXT_DOMAIN));
+                $this->renderInput('redis_database', __('Redis database', WordPressCacheSettings::TEXT_DOMAIN));
+                $this->renderInput('redis_prefix', __('Redis page-cache prefix (dedicated to this site)', WordPressCacheSettings::TEXT_DOMAIN));
+                $this->renderInput('redis_socket', __('Redis Unix socket (optional)', WordPressCacheSettings::TEXT_DOMAIN));
+                $this->renderInput('redis_username', __('Redis ACL username (optional)', WordPressCacheSettings::TEXT_DOMAIN));
+                SecretField::render(CompatibilitySettings::REDIS_PASSWORD, __('Redis password', WordPressCacheSettings::TEXT_DOMAIN));
                 ?>
-                <label class="sympress-field">
-                    <span class="sympress-field__label"><?php echo esc_html($label); ?></span>
-                    <input type="<?php echo $numeric ? 'number' : 'text'; ?>" class="regular-text code sympress-input" name="<?php echo esc_attr(CompatibilitySettings::PREFIX . $name); ?>" value="<?php echo esc_attr($numeric ? (string) $this->settings->integer($name) : $this->settings->string($name)); ?>"  <?php FieldOwnership::attributes(CompatibilitySettings::PREFIX . $name); ?>/>
-                </label>
-            <?php endforeach; ?>
-            <div class="sympress-field">
-                <span class="sympress-field__label"><?php echo esc_html__('Redis password', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                <?php SecretField::render(CompatibilitySettings::REDIS_PASSWORD); ?>
             </div>
-            <?php $this->renderRules(); ?>
-            <?php $this->renderTools(); ?>
-            <?php $this->renderIndexLimits(); ?>
+            <div class="sympress-form-card" data-sympress-backend="http">
+                <p><?php echo esc_html__('Requires a protected Nginx location and the signing secret below. To clear the whole cache, the secured endpoint must also be set up.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                <?php $this->renderInput('http_purge_prefix', __('Nginx URL purge prefix', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+            </div>
         </div>
         <?php
     }
 
-    private function renderIndexLimits(): void
+    private function renderInput(string $name, string $label): void
+    {
+        $numeric = in_array($name, ['redis_port', 'redis_database'], true);
+        ?>
+        <label class="sympress-field">
+            <span class="sympress-field__label"><?php echo esc_html($label); ?></span>
+            <input type="<?php echo $numeric ? 'number' : 'text'; ?>" class="regular-text code sympress-input" name="<?php echo esc_attr(CompatibilitySettings::PREFIX . $name); ?>" value="<?php echo esc_attr($numeric ? (string) $this->settings->integer($name) : $this->settings->string($name)); ?>" <?php FieldOwnership::attributes(CompatibilitySettings::PREFIX . $name); ?>/>
+        </label>
+        <?php
+    }
+
+    public function renderIndexLimits(): void
     {
         $limits = new TagIndexSettings();
-        echo '<h3>' . esc_html__('Tag index limits', WordPressCacheSettings::TEXT_DOMAIN) . '</h3>';
         foreach (['tag_urls_per_tag' => [__('URLs per tag', WordPressCacheSettings::TEXT_DOMAIN), $limits->urlsPerTag(), 5000], 'tag_max_tags' => [__('Maximum tags', WordPressCacheSettings::TEXT_DOMAIN), $limits->maxTags(), 200000], 'tag_ttl_seconds' => [__('Retention (seconds)', WordPressCacheSettings::TEXT_DOMAIN), $limits->ttl(), 604800]] as $name => [$label, $value, $maximum]) {
             $option = CompatibilitySettings::PREFIX . $name;
             echo '<label class="sympress-field"><span class="sympress-field__label">' . esc_html($label) . '</span><input type="number" min="1" max="' . esc_attr((string) $maximum) . '" name="' . esc_attr($option) . '" value="' . esc_attr((string) $value) . '" ';
@@ -74,7 +74,7 @@ final readonly class CompatibilityFields
         }
     }
 
-    private function renderRules(): void
+    public function renderRules(): void
     {
         $events = [
             'edit'           => __('Edit / publish', WordPressCacheSettings::TEXT_DOMAIN),
@@ -109,19 +109,24 @@ final readonly class CompatibilityFields
         <?php
     }
 
-    private function renderTools(): void
+    public function renderPurgeUrls(): void
     {
         ?>
-        <fieldset>
-            <legend><h3><?php echo esc_html__('Purge URLs and diagnostics', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
-            <label class="sympress-field">
-                <span class="sympress-field__label"><?php echo esc_html__('Additional purge URLs', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                <textarea class="large-text code sympress-input" rows="3" name="<?php echo esc_attr(CompatibilitySettings::PREFIX . 'additional_purge_urls'); ?>" <?php FieldOwnership::attributes(CompatibilitySettings::PREFIX . 'additional_purge_urls'); ?>><?php echo esc_textarea($this->settings->string('additional_purge_urls')); ?></textarea>
-                <span><?php echo esc_html__('One same-origin URL or site path per line.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-            </label>
-            <?php $this->renderCheckbox('html_stamp', __('Add a rendering timestamp, query count and duration to public HTML', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-        </fieldset>
+        <label class="sympress-field">
+            <span class="sympress-field__label"><?php echo esc_html__('Additional purge URLs', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+            <textarea class="large-text code sympress-input" rows="3" name="<?php echo esc_attr(CompatibilitySettings::PREFIX . 'additional_purge_urls'); ?>" <?php FieldOwnership::attributes(CompatibilitySettings::PREFIX . 'additional_purge_urls'); ?>><?php echo esc_textarea($this->settings->string('additional_purge_urls')); ?></textarea>
+            <span><?php echo esc_html__('One same-origin URL or site path per line.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+        </label>
         <?php
+    }
+
+    public function renderHtmlStamp(): void
+    {
+        $this->renderCheckbox('html_stamp', __('Add a rendering timestamp, query count and duration to public HTML', WordPressCacheSettings::TEXT_DOMAIN));
+    }
+
+    public function renderMultisiteMap(): void
+    {
         if ($this->maps === null || !is_multisite() || !current_user_can(Capabilities::PURGE_NETWORK)) {
             return;
         }
