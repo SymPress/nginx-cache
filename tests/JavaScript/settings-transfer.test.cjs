@@ -88,7 +88,7 @@ function fixture(active = 'dashboard') {
     };
     vm.runInNewContext(script, {
         document: { querySelector: () => root, createElement: () => events() },
-        window: { location: { hash: '#' + active }, history: { replaceState() {} } },
+        window: { location: { hash: '#' + active }, history: { replaceState() {} }, addEventListener() {} },
         CSS: { escape: value => value },
         Blob,
         URL: { createObjectURL(blob) { download = blob; return 'blob:test-only'; }, revokeObjectURL() {} },
