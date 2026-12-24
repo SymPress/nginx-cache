@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.6.1 — 2026-12-24
+
+- Show the result in the toolbar after "Purge this page" on the website. Before, nothing happened visibly there.
+
 ## 1.6.0 — 2026-12-24
 
 - Translate the whole admin area into German, including formal, Austrian and Swiss German. German and English texts were mixed on the same page before, in every language.

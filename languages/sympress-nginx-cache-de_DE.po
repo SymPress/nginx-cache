@@ -9,7 +9,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Last-Translator: SymPress\n"
 "MIME-Version: 1.0\n"
-"Project-Id-Version: Nginx Cache 1.6.0\n"
+"Project-Id-Version: Nginx Cache 1.6.1\n"
 "Report-Msgid-Bugs-To: https://github.com/SymPress/nginx-cache/issues\n"
 
 #. Plugin Name of the plugin
@@ -337,28 +337,32 @@ msgstr "Startseite, die oben genannten Seiten und die Sitemap werden übersprung
 msgid "Purge this page"
 msgstr "Cache dieser Seite leeren"
 
-#: src/Admin/EditorActions.php:70
-#: src/Admin/EditorActions.php:82
-#: src/Admin/EditorActions.php:94
+#: src/Admin/EditorActions.php:77
+#: src/Admin/EditorActions.php:89
+#: src/Admin/EditorActions.php:101
 #: src/Admin/SettingsPage.php:119
 #: src/Admin/SettingsPage.php:316
 #: src/Admin/SettingsPage.php:401
 msgid "Purge cache"
 msgstr "Cache leeren"
 
-#: src/Admin/EditorActions.php:183
+#: src/Admin/EditorActions.php:204
+#, php-format
+msgid "Queued %d URL for purge."
+msgid_plural "Queued %d URLs for purge."
+msgstr[0] "%d Adresse wird im Hintergrund geleert."
+msgstr[1] "%d Adressen werden im Hintergrund geleert."
+
+#: src/Admin/EditorActions.php:204
+#, php-format
+msgid "Purged %d URL."
+msgid_plural "Purged %d URLs."
+msgstr[0] "%d Adresse geleert."
+msgstr[1] "%d Adressen geleert."
+
+#: src/Admin/EditorActions.php:205
 msgid "No public URLs could be purged."
 msgstr "Es konnten keine öffentlichen Adressen geleert werden."
-
-#: src/Admin/EditorActions.php:183
-#, php-format
-msgid "Queued %d URLs for purge."
-msgstr "%d Adressen werden im Hintergrund geleert."
-
-#: src/Admin/EditorActions.php:183
-#, php-format
-msgid "Purged %d URLs."
-msgstr "%d Adressen geleert."
 
 #: src/Admin/FieldOwnership.php:19
 msgid "Managed by the network or a constant"
