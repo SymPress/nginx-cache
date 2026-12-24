@@ -124,6 +124,11 @@ services:
             - { name: kernel.hook, hook: 'admin_bar_menu', method: addAdminBarNode, accepted_args: 1, priority: 100 }
             - { name: kernel.hook, hook: 'plugin_action_links_ns-nginx-cache/ns-nginx-cache.php', method: addPluginActionLinks, type: filter, accepted_args: 1 }
 
+    SymPress\NginxCache\Admin\ServerUpdateNotice:
+        tags:
+            - { name: kernel.hook, hook: 'added_option', method: added, accepted_args: 2 }
+            - { name: kernel.hook, hook: 'updated_option', method: updated, accepted_args: 3 }
+
     SymPress\NginxCache\Admin\NetworkAdminPage:
         tags:
             - { name: kernel.hook, hook: 'network_admin_menu', method: menu }

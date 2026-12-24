@@ -13,6 +13,8 @@ use Symfony\Component\Filesystem\Path;
 
 final readonly class NginxConfigGenerator
 {
+    public const string UNSAFE_PATTERN = '/[\s;{}"\'#]/';
+
     public function __construct(
         private WordPressCacheSettings $settings,
         private BypassRuleProvider $rules,
@@ -268,7 +270,7 @@ final readonly class NginxConfigGenerator
         return array_values(
             array_filter(
                 $patterns,
-                static fn (string $pattern): bool => $pattern !== '' && preg_match('/[\s;{}"\'#]/', $pattern) !== 1,
+                static fn (string $pattern): bool => $pattern !== '' && preg_match(self::UNSAFE_PATTERN, $pattern) !== 1,
             ),
         );
     }
