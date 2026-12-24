@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.4.0 — 2026-12-24
+
+- Group the advanced view by task: Overview, Automatic purge, Preload, Nginx server, Storage & CDN, Advanced, Tools & diagnostics. Old links to a section still work.
+- Say clearly which settings only take effect after a server update, next to the config that must be installed.
+- Show Redis and HTTP purge fields only for the matching storage, and show why a field is locked.
+- Keep the save button in reach on long sections, show all sections on phones, and enlarge the purge rule checkboxes there.
+
 ## 1.3.1 — 2026-12-24
 
 - Save network settings more than once. Saving again with an unchanged number ended in a critical error, so later changes were lost.
