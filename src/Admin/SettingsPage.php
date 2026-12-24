@@ -1360,6 +1360,7 @@ final readonly class SettingsPage
             .sympress-button-row { display: flex; flex-wrap: wrap; gap: 8px; }
             .sympress-save-bar .submit { margin: 0; padding: 0; }
             .sympress-onboarding-modal { max-width: calc(100vw - 32px); padding: 0; border: 0; background: transparent; }
+            .sympress-onboarding-modal .button[hidden] { display: none; }
             .sympress-onboarding-modal::backdrop { background: rgba(0, 0, 0, .38); }
             .sympress-onboarding-modal__dialog {
                 position: relative;
