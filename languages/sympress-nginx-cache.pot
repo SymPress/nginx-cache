@@ -7,7 +7,7 @@ msgstr ""
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
-"Project-Id-Version: Nginx Cache 1.6.1\n"
+"Project-Id-Version: Nginx Cache 1.6.2\n"
 "Report-Msgid-Bugs-To: https://github.com/SymPress/nginx-cache/issues\n"
 
 #. Plugin Name of the plugin
@@ -1854,60 +1854,88 @@ msgstr ""
 msgid "Cache directory could not be inspected: %s"
 msgstr ""
 
+#: src/Inspection/SiteHealth.php:41
+msgid "Nginx Cache: cache folder"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:42
+msgid "Nginx Cache: failed purges"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:43
+msgid "Nginx Cache: background tasks"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:44
+msgid "Nginx Cache: preloaded pages"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:45
+msgid "Nginx Cache: Redis connection"
+msgstr ""
+
 #: src/Inspection/SiteHealth.php:46
+msgid "Nginx Cache: hit rate measurement"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:47
+msgid "Nginx Cache: purging single sites"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:60
 msgid "The cache path is writable and recognized as a managed Nginx cache."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:50
+#: src/Inspection/SiteHealth.php:64
 #, php-format
 msgid "%d cache tasks have exhausted their retries."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:55
+#: src/Inspection/SiteHealth.php:69
 msgid "Cron or a recent worker heartbeat is available."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:55
+#: src/Inspection/SiteHealth.php:69
 msgid "WP-Cron is disabled and no worker has reported in five minutes. Schedule wp nginx-cache work."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:60
+#: src/Inspection/SiteHealth.php:74
 msgid "No keep-warm refresh completed within the inactivity window; prewarmed pages may have been evicted. Check the cron runner."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:61
+#: src/Inspection/SiteHealth.php:75
 msgid "The last keep-warm refresh could not warm every target. See wp nginx-cache diagnostics."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:62
+#: src/Inspection/SiteHealth.php:76
 msgid "Prewarm targets are refreshed inside the inactivity window."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:73
+#: src/Inspection/SiteHealth.php:87
 msgid "Redis is reachable."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:76
+#: src/Inspection/SiteHealth.php:90
 msgid "Redis could not be reached within the diagnostic timeout. Check the connection configuration."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:81
+#: src/Inspection/SiteHealth.php:95
 msgid "The cache metrics log is readable."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:81
+#: src/Inspection/SiteHealth.php:95
 msgid "Configure the Nginx metrics log to measure the cache hit rate."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:86
+#: src/Inspection/SiteHealth.php:100
 msgid "The configured backend supports purges restricted to one site."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:86
+#: src/Inspection/SiteHealth.php:100
 msgid "A shared cache root requires a site-aware full purge endpoint. Site purges fail closed until it is configured."
 msgstr ""
 
-#: src/Inspection/SiteHealth.php:88
+#: src/Inspection/SiteHealth.php:102
 msgid "This check does not apply to the current cache backend."
 msgstr ""
 

@@ -9,7 +9,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Last-Translator: SymPress\n"
 "MIME-Version: 1.0\n"
-"Project-Id-Version: Nginx Cache 1.6.1\n"
+"Project-Id-Version: Nginx Cache 1.6.2\n"
 "Report-Msgid-Bugs-To: https://github.com/SymPress/nginx-cache/issues\n"
 
 #. Plugin Name of the plugin
@@ -1856,60 +1856,88 @@ msgstr "Einige Dateien sehen nicht wie Nginx-Cache-Dateien aus."
 msgid "Cache directory could not be inspected: %s"
 msgstr "Der Cache-Ordner konnte nicht geprüft werden: %s"
 
+#: src/Inspection/SiteHealth.php:41
+msgid "Nginx Cache: cache folder"
+msgstr "Nginx Cache: Cache-Ordner"
+
+#: src/Inspection/SiteHealth.php:42
+msgid "Nginx Cache: failed purges"
+msgstr "Nginx Cache: fehlgeschlagene Leerungen"
+
+#: src/Inspection/SiteHealth.php:43
+msgid "Nginx Cache: background tasks"
+msgstr "Nginx Cache: Hintergrundaufgaben"
+
+#: src/Inspection/SiteHealth.php:44
+msgid "Nginx Cache: preloaded pages"
+msgstr "Nginx Cache: vorgeladene Seiten"
+
+#: src/Inspection/SiteHealth.php:45
+msgid "Nginx Cache: Redis connection"
+msgstr "Nginx Cache: Redis-Verbindung"
+
 #: src/Inspection/SiteHealth.php:46
+msgid "Nginx Cache: hit rate measurement"
+msgstr "Nginx Cache: Messung der Trefferquote"
+
+#: src/Inspection/SiteHealth.php:47
+msgid "Nginx Cache: purging single sites"
+msgstr "Nginx Cache: einzelne Websites leeren"
+
+#: src/Inspection/SiteHealth.php:60
 msgid "The cache path is writable and recognized as a managed Nginx cache."
 msgstr "Der Cache-Ordner ist beschreibbar und als Nginx-Cache erkannt."
 
-#: src/Inspection/SiteHealth.php:50
+#: src/Inspection/SiteHealth.php:64
 #, php-format
 msgid "%d cache tasks have exhausted their retries."
 msgstr "%d Cache-Aufgaben sind endgültig fehlgeschlagen."
 
-#: src/Inspection/SiteHealth.php:55
+#: src/Inspection/SiteHealth.php:69
 msgid "Cron or a recent worker heartbeat is available."
 msgstr "Cron oder ein Cache-Worker läuft."
 
-#: src/Inspection/SiteHealth.php:55
+#: src/Inspection/SiteHealth.php:69
 msgid "WP-Cron is disabled and no worker has reported in five minutes. Schedule wp nginx-cache work."
 msgstr "WP-Cron ist abgeschaltet, und seit fünf Minuten hat sich kein Worker gemeldet. Richte „wp nginx-cache work“ als regelmäßige Aufgabe ein."
 
-#: src/Inspection/SiteHealth.php:60
+#: src/Inspection/SiteHealth.php:74
 msgid "No keep-warm refresh completed within the inactivity window; prewarmed pages may have been evicted. Check the cron runner."
 msgstr "Vorgeladene Seiten wurden nicht rechtzeitig aufgefrischt und fehlen möglicherweise im Cache. Prüfe den Cronjob."
 
-#: src/Inspection/SiteHealth.php:61
+#: src/Inspection/SiteHealth.php:75
 msgid "The last keep-warm refresh could not warm every target. See wp nginx-cache diagnostics."
 msgstr "Beim letzten Auffrischen konnten nicht alle Seiten vorgeladen werden. Details zeigt „wp nginx-cache diagnostics“."
 
-#: src/Inspection/SiteHealth.php:62
+#: src/Inspection/SiteHealth.php:76
 msgid "Prewarm targets are refreshed inside the inactivity window."
 msgstr "Vorgeladene Seiten werden rechtzeitig aufgefrischt."
 
-#: src/Inspection/SiteHealth.php:73
+#: src/Inspection/SiteHealth.php:87
 msgid "Redis is reachable."
 msgstr "Redis ist erreichbar."
 
-#: src/Inspection/SiteHealth.php:76
+#: src/Inspection/SiteHealth.php:90
 msgid "Redis could not be reached within the diagnostic timeout. Check the connection configuration."
 msgstr "Redis war nicht rechtzeitig erreichbar. Prüfe die Verbindungsdaten."
 
-#: src/Inspection/SiteHealth.php:81
+#: src/Inspection/SiteHealth.php:95
 msgid "The cache metrics log is readable."
 msgstr "Das Messprotokoll ist lesbar."
 
-#: src/Inspection/SiteHealth.php:81
+#: src/Inspection/SiteHealth.php:95
 msgid "Configure the Nginx metrics log to measure the cache hit rate."
 msgstr "Richte das Nginx-Messprotokoll ein, um die Trefferquote zu messen."
 
-#: src/Inspection/SiteHealth.php:86
+#: src/Inspection/SiteHealth.php:100
 msgid "The configured backend supports purges restricted to one site."
 msgstr "Der eingestellte Speicher kann einzelne Websites leeren."
 
-#: src/Inspection/SiteHealth.php:86
+#: src/Inspection/SiteHealth.php:100
 msgid "A shared cache root requires a site-aware full purge endpoint. Site purges fail closed until it is configured."
 msgstr "Ein gemeinsamer Cache-Ordner braucht eine geschützte Adresse, die einzelne Websites unterscheidet. Bis dahin wird das Leeren einzelner Websites verweigert."
 
-#: src/Inspection/SiteHealth.php:88
+#: src/Inspection/SiteHealth.php:102
 msgid "This check does not apply to the current cache backend."
 msgstr "Diese Prüfung gilt nicht für den aktuellen Cache-Speicher."
 
