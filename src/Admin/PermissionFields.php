@@ -26,8 +26,8 @@ final readonly class PermissionFields
         $selected = is_array($selected) ? $selected : [];
         ?>
         <fieldset class="sympress-form-field">
-            <legend><strong><?php echo esc_html__('Purge permissions', WordPressCacheSettings::TEXT_DOMAIN); ?></strong></legend>
-            <p><?php echo esc_html__('Selected roles may purge public URLs. Full purges and settings remain restricted to administrators.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+            <legend><strong><?php echo esc_html__('Who may purge pages', WordPressCacheSettings::TEXT_DOMAIN); ?></strong></legend>
+            <p><?php echo esc_html__('These roles may purge single public pages. Only administrators may clear the whole cache and change settings.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
             <input type="hidden" name="<?php echo esc_attr(Capabilities::ROLES_OPTION); ?>[]" value=""  <?php FieldOwnership::attributes(Capabilities::ROLES_OPTION); ?>/>
             <?php foreach (wp_roles()->get_names() as $role => $name) : ?>
                 <?php if ($role === 'administrator') {

@@ -25,7 +25,7 @@ final readonly class CompatibilityFields
         <div class="sympress-card sympress-form-card">
             <h3><?php echo esc_html__('Cache storage', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
             <label class="sympress-field">
-                <span class="sympress-field__label"><?php echo esc_html__('Purge backend', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                <span class="sympress-field__label"><?php echo esc_html__('Where Nginx stores the cache', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                 <select data-sympress-backend-select name="<?php echo esc_attr($option); ?>" <?php FieldOwnership::attributes($option); ?>>
                     <?php foreach (['local_files' => __('Local cache files', WordPressCacheSettings::TEXT_DOMAIN), 'redis' => __('Redis page cache', WordPressCacheSettings::TEXT_DOMAIN), 'http' => __('Nginx GET purge location', WordPressCacheSettings::TEXT_DOMAIN)] as $value => $label) : ?>
                         <option value="<?php echo esc_attr($value); ?>" <?php selected($this->settings->string('purge_backend'), $value); ?>><?php echo esc_html($label); ?></option>
@@ -84,11 +84,11 @@ final readonly class CompatibilityFields
         ];
         ?>
         <fieldset>
-            <legend><h3><?php echo esc_html__('Automatic purge rules', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
-            <p><?php echo esc_html__('Choose which pages are invalidated by each content event. Existing defaults purge every scope. Whole-cache purges and queue overflow still invalidate the entire selected cache.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-            <div class="sympress-table-scroll" tabindex="0" role="region" aria-label="<?php echo esc_attr__('Automatic purge rules', WordPressCacheSettings::TEXT_DOMAIN); ?>">
+            <legend><h3><?php echo esc_html__('What is purged when', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
+            <p><?php echo esc_html__('Choose which pages are purged after each kind of change. By default all of them are. Clearing the whole cache always removes everything.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+            <div class="sympress-table-scroll" tabindex="0" role="region" aria-label="<?php echo esc_attr__('What is purged when', WordPressCacheSettings::TEXT_DOMAIN); ?>">
                 <table class="widefat">
-                    <thead><tr><th scope="col"><?php echo esc_html__('Scope', WordPressCacheSettings::TEXT_DOMAIN); ?></th>
+                    <thead><tr><th scope="col"><?php echo esc_html__('Pages', WordPressCacheSettings::TEXT_DOMAIN); ?></th>
                         <?php foreach ($events as $label) :
                             ?><th scope="col"><?php echo esc_html($label); ?></th><?php
                         endforeach; ?>
@@ -113,16 +113,16 @@ final readonly class CompatibilityFields
     {
         ?>
         <label class="sympress-field">
-            <span class="sympress-field__label"><?php echo esc_html__('Additional purge URLs', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+            <span class="sympress-field__label"><?php echo esc_html__('Also purge these pages', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
             <textarea class="large-text code sympress-input" rows="3" name="<?php echo esc_attr(CompatibilitySettings::PREFIX . 'additional_purge_urls'); ?>" <?php FieldOwnership::attributes(CompatibilitySettings::PREFIX . 'additional_purge_urls'); ?>><?php echo esc_textarea($this->settings->string('additional_purge_urls')); ?></textarea>
-            <span><?php echo esc_html__('One same-origin URL or site path per line.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+            <span><?php echo esc_html__('One address or path of this site per line.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
         </label>
         <?php
     }
 
     public function renderHtmlStamp(): void
     {
-        $this->renderCheckbox('html_stamp', __('Add a rendering timestamp, query count and duration to public HTML', WordPressCacheSettings::TEXT_DOMAIN));
+        $this->renderCheckbox('html_stamp', __('Add creation time, query count and duration as a comment to public pages', WordPressCacheSettings::TEXT_DOMAIN));
     }
 
     public function renderMultisiteMap(): void
@@ -146,18 +146,18 @@ final readonly class CompatibilityFields
     {
         ?>
         <fieldset>
-            <legend><h3><?php echo esc_html__('Sitemap discovery', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
-            <?php $this->renderCheckbox('prewarm_sitemap', __('Discover prewarm URLs from a sitemap after full purges', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+            <legend><h3><?php echo esc_html__('Pages from the sitemap', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
+            <?php $this->renderCheckbox('prewarm_sitemap', __('Preload pages from the sitemap after the whole cache was cleared', WordPressCacheSettings::TEXT_DOMAIN)); ?>
             <label class="sympress-field">
                 <span class="sympress-field__label"><?php echo esc_html__('Sitemap URL', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                 <input type="url" class="regular-text code sympress-input" name="<?php echo esc_attr(CompatibilitySettings::PREFIX . 'prewarm_sitemap_url'); ?>" value="<?php echo esc_attr($this->settings->string('prewarm_sitemap_url')); ?>" placeholder="<?php echo esc_attr(home_url('/wp-sitemap.xml')); ?>"  <?php FieldOwnership::attributes(CompatibilitySettings::PREFIX . 'prewarm_sitemap_url'); ?>/>
-                <span class="sympress-field__description"><?php echo esc_html__('Empty uses the WordPress sitemap. Requires the prewarm switch above. Discovery accepts only this site, rejects external XML entities and redirects, and fills the remaining slots of the prewarm URL limit.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                <span class="sympress-field__description"><?php echo esc_html__('Leave empty for the WordPress sitemap. Only pages of this site are preloaded, up to the limit above.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
             </label>
         </fieldset>
         <fieldset>
-            <legend><h3><?php echo esc_html__('Prewarm scope after purges', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
-            <?php $this->renderCheckbox('prewarm_affected_only', __('Prewarm only the changed URLs', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-            <p><?php echo esc_html__('Skips the homepage, the fixed prewarm URLs and sitemap discovery after purges, so full purges warm nothing. Keep-warm still refreshes the fixed targets. Recommended for large sites.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+            <legend><h3><?php echo esc_html__('Large sites', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
+            <?php $this->renderCheckbox('prewarm_affected_only', __('Preload only changed pages', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+            <p><?php echo esc_html__('Skips the homepage, the pages listed above and the sitemap. After clearing the whole cache nothing is preloaded.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
         </fieldset>
         <?php
     }

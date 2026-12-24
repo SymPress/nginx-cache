@@ -134,7 +134,7 @@ final readonly class NetworkAdminPage
         <div class="wrap sympress-network">
             <h1><?php echo esc_html__('Nginx Cache · Network', WordPressCacheSettings::TEXT_DOMAIN); ?></h1>
             <?php settings_errors(); ?>
-            <p><?php echo esc_html__('Manage shared configuration and site queues from one place.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+            <p><?php echo esc_html__('Settings and purges for all sites in this network.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
             <nav class="nav-tab-wrapper" aria-label="<?php echo esc_attr__('Network cache views', WordPressCacheSettings::TEXT_DOMAIN); ?>">
                 <?php foreach (['settings' => __('Settings', WordPressCacheSettings::TEXT_DOMAIN), 'sites' => __('Sites', WordPressCacheSettings::TEXT_DOMAIN), 'network' => __('Purge and server map', WordPressCacheSettings::TEXT_DOMAIN)] as $key => $label) : ?>
                     <a class="nav-tab <?php echo $tab === $key ? 'nav-tab-active' : ''; ?>" <?php echo $tab === $key ? 'aria-current="page"' : ''; ?> href="<?php echo esc_url(add_query_arg(['page' => 'sympress-nginx-cache', 'tab' => $key], network_admin_url('settings.php'))); ?>"><?php echo esc_html($label); ?></a>
