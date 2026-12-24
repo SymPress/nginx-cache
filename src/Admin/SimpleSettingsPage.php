@@ -34,8 +34,9 @@ final readonly class SimpleSettingsPage
             <div class="sympress-product-brand"><span class="sympress-product-logo" aria-hidden="true">N</span><h1>Nginx Cache</h1><span class="sympress-version"><?php echo esc_html('v' . $version); ?></span></div>
             <div class="sympress-product-actions"><a class="button" href="<?php echo esc_url($this->mode->toggleUrl()); ?>"><?php echo esc_html__('Erweiterte Einstellungen', WordPressCacheSettings::TEXT_DOMAIN); ?></a></div>
         </header>
+        <hr class="wp-header-end" />
+        <?php settings_errors(); ?>
         <main class="sympress-simple-content">
-            <?php settings_errors('sympress_nginx_cache'); ?>
             
         <?php if (!empty($worker['warning'])) : ?>
                 <p class="sympress-simple-warning" role="status"><?php echo esc_html__('Der Cache-Worker wurde seit mehr als fünf Minuten nicht gesehen. Prüfe den Worker oder den System-Cron.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>

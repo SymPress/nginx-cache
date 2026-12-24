@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.3.1 — 2026-12-24
+
+- Save network settings more than once. Saving again with an unchanged number ended in a critical error, so later changes were lost.
+- Keep line breaks in network settings. Saving the network page joined feed variants, URL lists and cache exceptions into one line.
+- Show network settings in named groups with switches, choices and number limits instead of raw text fields, and allow stored credentials to be deleted.
+- Confirm saved network settings and purges, and report a rejected value instead of ending in an error page.
+
+## 1.3.0 — 2026-12-24
+
+- The dashboard of the advanced view now shows status, actions, the current setup and the last five purges. It no longer repeats ten fields that also exist in their own sections. All settings and saved values stay as they are.
+
+## 1.2.9 — 2026-12-24
+
+- Confirm saved settings in the simple and the advanced view, and explain why an invalid cache path was not saved. Both views stayed silent before.
+- Stay in the current section after saving. Links to a section, such as "Generated Nginx config" in the admin bar, now also work while the page is open.
+- Return to the same post, page or term list after "Purge cache" in a row, including its filters and page number.
+- Show notices below the page title in the simple view. They were squeezed into the title on phones.
+- Update the version in the plugin header, which still said 1.2.5.
+
 ## 1.2.8 — 2026-12-23
 
 - Read the purge queue for the admin notice only for users who may manage the cache.

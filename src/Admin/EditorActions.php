@@ -186,6 +186,10 @@ final readonly class EditorActions
 
     private function actionUrl(string $kind, string $value, string $redirect = ''): string
     {
-        return wp_nonce_url(add_query_arg(['action' => self::ACTION, 'kind' => $kind, 'value' => $value, 'redirect_to' => $redirect !== '' ? $redirect : (wp_get_referer() ?: admin_url())], admin_url('admin-post.php')), self::ACTION);
+        if ($redirect === '') {
+            // Return to the list that shows the link. Quick Edit renders its row through admin-ajax.php, where only the referer names that list.
+            $redirect = wp_doing_ajax() ? (string) wp_get_referer() : remove_query_arg(wp_removable_query_args());
+        }
+        return wp_nonce_url(add_query_arg(['action' => self::ACTION, 'kind' => $kind, 'value' => rawurlencode($value), 'redirect_to' => rawurlencode($redirect)], admin_url('admin-post.php')), self::ACTION);
     }
 }

@@ -48,11 +48,9 @@ function fixture(active = 'dashboard') {
     field('option_page', 'sympress_nginx_cache', null, 'hidden');
     field('action', 'update', null, 'hidden');
     field('_wpnonce', 'test-only-nonce', null, 'hidden');
-    field('nginx_cache_path', '/var/cache/nginx/wordpress', 'dashboard');
     field('nginx_cache_path', '/var/cache/nginx/wordpress', 'cache');
     field(prefix + 'prewarm_enabled', '0', 'preload', 'hidden');
     const prewarm = field(prefix + 'prewarm_enabled', '1', 'preload', 'checkbox', { checked: true });
-    field(prefix + 'prewarm_urls', 'https://example.test/important/', 'dashboard', 'textarea');
     field(prefix + 'prewarm_urls', 'https://example.test/important/', 'preload', 'textarea');
     field(prefix + 'valid_seconds', '600', 'cache', 'number');
     field(prefix + 'queue_enabled', '0', 'cache', 'hidden');
@@ -88,7 +86,7 @@ function fixture(active = 'dashboard') {
     };
     vm.runInNewContext(script, {
         document: { querySelector: () => root, createElement: () => events() },
-        window: { location: { hash: '#' + active }, history: { replaceState() {} } },
+        window: { location: { hash: '#' + active }, history: { replaceState() {} }, addEventListener() {} },
         CSS: { escape: value => value },
         Blob,
         URL: { createObjectURL(blob) { download = blob; return 'blob:test-only'; }, revokeObjectURL() {} },
@@ -137,7 +135,6 @@ test('one save submits imported settings from other tabs and keeps WordPress for
     assert.equal(submitted[prefix + 'valid_seconds'], '1800');
     assert.equal(submitted.action, 'update');
     assert.equal(submitted._wpnonce, 'test-only-nonce');
-    assert.equal(ui.fields.filter(item => item.name === 'nginx_cache_path' && !item.disabled).length, 1);
 });
 
 test('import leaves checkbox fallbacks at zero so an imported switch can still be turned off', async () => {
