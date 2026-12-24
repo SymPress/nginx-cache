@@ -1,0 +1,1944 @@
+# Copyright (C) 2026 SymPress
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"Project-Id-Version: Nginx Cache 1.6.2\n"
+"Report-Msgid-Bugs-To: https://github.com/SymPress/nginx-cache/issues\n"
+
+#. Plugin Name of the plugin
+#: ns-nginx-cache.php:6
+#: src/Admin/EditorActions.php:33
+#: src/Admin/NetworkAdminPage.php:30
+#: src/Admin/SettingsPage.php:62
+#: src/Admin/SettingsPage.php:63
+#: src/Admin/SettingsPage.php:106
+#: src/Admin/SettingsPage.php:337
+msgid "Nginx Cache"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: ns-nginx-cache.php:7
+msgid "https://github.com/SymPress/nginx-cache"
+msgstr ""
+
+#. Description of the plugin
+#: ns-nginx-cache.php:9
+msgid "Kernel-integrated purge controls for Nginx FastCGI, proxy and uWSGI cache zones."
+msgstr ""
+
+#. Author of the plugin
+#: ns-nginx-cache.php:13
+msgid "SymPress"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:36
+msgid "No cacheable requests were recorded in this period."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:37
+msgid "The Nginx metrics log is missing. Install the metrics part of the generated Nginx config to measure the hit rate."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:38
+msgid "The Nginx metrics log cannot be read. Check its path and file permissions on the server."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:39
+msgid "No measurements available. Check the metrics part of the generated Nginx config."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:44
+msgid "HTTP hit rate"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:45
+#, php-format
+msgid "Last %s minutes"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:47
+msgid "Counts single HTTP requests, not different pages or visitors. Repeated requests, bots and preloading are included; older requests drop out continuously."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:50
+#, php-format
+msgid "%1$s of %2$s requests from cache"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:50
+msgid "No requests in this period"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:50
+msgid "No measurements available"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:58
+msgid "from cache"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:59
+msgid "newly requested"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:66
+#, php-format
+msgid "Little data · %s requests"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:66
+#, php-format
+msgid "%s requests"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:69
+msgid "Limited sample"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:72
+msgid "Period incomplete"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:74
+#: src/Admin/PageCoveragePanel.php:52
+msgid "As of"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:77
+msgid "Details and counting method"
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:85
+msgid "HIT, STALE, UPDATING and REVALIDATED count as cache hits. MISS and EXPIRED need a new response."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:86
+msgid "BYPASS, admin and logged-in requests are excluded. Preload requests are included."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:88
+msgid "Fewer than 100 requests: a single MISS changes the rate noticeably."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:91
+msgid "A rotated metrics log for this period cannot be read, for example because it is already compressed. Requests and rate do not cover the full period."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:94
+msgid "The rate is based on a limited part of the metrics log. Further requests in this period may be missing."
+msgstr ""
+
+#: src/Admin/CacheMetricsPanel.php:96
+#, php-format
+msgid "Updated when the page is reloaded · Period: last %s minutes."
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:26
+#: src/Admin/NetworkFields.php:187
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Cache storage"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:28
+msgid "Where Nginx stores the cache"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:30
+#: src/Admin/NetworkFields.php:131
+#: src/Admin/SimpleSettingsPage.php:118
+msgid "Local cache files"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:30
+#: src/Admin/NetworkFields.php:131
+msgid "Redis page cache"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:30
+#: src/Admin/NetworkFields.php:131
+msgid "Nginx GET purge location"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:34
+msgid "Must match the way your Nginx server stores its cache."
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:38
+#: src/Admin/NetworkFields.php:192
+msgid "Redis hostname"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:39
+#: src/Admin/NetworkFields.php:193
+msgid "Redis port"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:40
+#: src/Admin/NetworkFields.php:194
+msgid "Redis database"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:41
+msgid "Redis page-cache prefix (dedicated to this site)"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:42
+#: src/Admin/NetworkFields.php:196
+msgid "Redis Unix socket (optional)"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:43
+#: src/Admin/NetworkFields.php:197
+msgid "Redis ACL username (optional)"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:44
+#: src/Admin/NetworkFields.php:198
+msgid "Redis password"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:48
+msgid "Requires a protected Nginx location and the signing secret below. To clear the whole cache, the secured endpoint must also be set up."
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:49
+#: src/Admin/NetworkFields.php:188
+msgid "Nginx URL purge prefix"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:69
+#: src/Admin/NetworkFields.php:211
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "URLs per tag"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:69
+#: src/Admin/NetworkFields.php:212
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Maximum tags"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:69
+msgid "Retention (seconds)"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:80
+#: src/Admin/NetworkFields.php:147
+msgid "Edit / publish"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:81
+#: src/Admin/NetworkFields.php:147
+msgid "Delete / trash"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:82
+#: src/Admin/NetworkFields.php:147
+msgid "New / approved comment"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:83
+#: src/Admin/NetworkFields.php:147
+msgid "Removed / unapproved comment"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:87
+#: src/Admin/CompatibilityFields.php:89
+#: src/Admin/NetworkFields.php:164
+msgid "What is purged when"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:88
+msgid "Choose which pages are purged after each kind of change. By default all of them are. Clearing the whole cache always removes everything."
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:91
+msgid "Pages"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:97
+#: src/Admin/NetworkFields.php:146
+msgid "Homepage"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:97
+#: src/Admin/NetworkFields.php:146
+msgid "Changed page"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:97
+#: src/Admin/NetworkFields.php:146
+msgid "Archives / listings"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:116
+#: src/Admin/NetworkFields.php:158
+msgid "Also purge these pages"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:118
+msgid "One address or path of this site per line."
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:125
+#: src/Admin/NetworkFields.php:215
+msgid "Add creation time, query count and duration as a comment to public pages"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:134
+#: src/Admin/NetworkAdminPage.php:188
+msgid "Multisite Nginx map"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:135
+msgid "Open the Multisite map in network administration"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:149
+msgid "Pages from the sitemap"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:150
+#: src/Admin/NetworkFields.php:168
+msgid "Preload pages from the sitemap after the whole cache was cleared"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:152
+#: src/Admin/NetworkFields.php:169
+msgid "Sitemap URL"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:154
+msgid "Leave empty for the WordPress sitemap. Only pages of this site are preloaded, up to the limit above."
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:158
+msgid "Large sites"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:159
+#: src/Admin/NetworkFields.php:170
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Preload only changed pages"
+msgstr ""
+
+#: src/Admin/CompatibilityFields.php:160
+msgid "Skips the homepage, the pages listed above and the sitemap. After clearing the whole cache nothing is preloaded."
+msgstr ""
+
+#: src/Admin/EditorActions.php:35
+msgid "Purge this page"
+msgstr ""
+
+#: src/Admin/EditorActions.php:77
+#: src/Admin/EditorActions.php:89
+#: src/Admin/EditorActions.php:101
+#: src/Admin/SettingsPage.php:119
+#: src/Admin/SettingsPage.php:316
+#: src/Admin/SettingsPage.php:401
+msgid "Purge cache"
+msgstr ""
+
+#: src/Admin/EditorActions.php:204
+#, php-format
+msgid "Queued %d URL for purge."
+msgid_plural "Queued %d URLs for purge."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/EditorActions.php:204
+#, php-format
+msgid "Purged %d URL."
+msgid_plural "Purged %d URLs."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/EditorActions.php:205
+msgid "No public URLs could be purged."
+msgstr ""
+
+#: src/Admin/FieldOwnership.php:19
+msgid "Managed by the network or a constant"
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:31
+msgid "A previous Nginx cache plugin is active. Preview its settings before importing, then deactivate it to avoid duplicate purges."
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:31
+msgid "Preview migration"
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:47
+msgid "Migration failed. Check the source and encryption configuration."
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:49
+msgid "Migration preview"
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:49
+msgid "Settings imported"
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:53
+msgid "Verify the cache key and protected HTTP endpoint. Existing Nginx configuration is not modified. Deactivate Nginx Helper after verification. WooCommerce hooks are built in; Multisite map generation is in Network Admin."
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:56
+msgid "Apply import"
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:58
+msgid "Back to Nginx Cache"
+msgstr ""
+
+#: src/Admin/MigrationNotice.php:59
+msgid "Nginx Cache migration"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:42
+#: src/Admin/NetworkAdminPage.php:128
+msgid "Network cache permission is required."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:81
+#, php-format
+msgid "Not saved: %s"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:83
+msgid "Network settings saved."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:89
+msgid "Enter the exact network domain to confirm this purge."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:95
+#, php-format
+msgid "Network cache purged. %s cache entry removed."
+msgid_plural "Network cache purged. %s cache entries removed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/NetworkAdminPage.php:101
+msgid "Select a site in this network."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:108
+#, php-format
+msgid "Queue of %s will be retried."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:111
+#, php-format
+msgid "Purge of %s is queued and runs in the background."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:117
+msgid "Unknown network cache action."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:135
+msgid "Nginx Cache · Network"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:137
+msgid "Settings and purges for all sites in this network."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:138
+msgid "Network cache views"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:139
+#: src/Admin/SettingsPage.php:86
+msgid "Settings"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:139
+msgid "Sites"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:139
+msgid "Purge and server map"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:164
+msgid "Choose for each setting whether sites may change it. Locked settings replace the value of every site; the site keeps its own value in case you unlock the setting later. Saving stores all values on this page."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:166
+msgid "Save network settings"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:176
+msgid "Search sites"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:184
+msgid "Purge network cache"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:184
+msgid "This removes cache entries across the shared network. Confirm the domain to proceed."
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:186
+#, php-format
+msgid "Type %s to confirm"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:187
+msgid "Purge entire network"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:190
+msgid "Generated Multisite map"
+msgstr ""
+
+#: src/Admin/NetworkAdminPage.php:192
+msgid "Map generation failed. Check network size and site data."
+msgstr ""
+
+#: src/Admin/NetworkFields.php:49
+msgid "Other"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:75
+msgid "Always applies to every site."
+msgstr ""
+
+#: src/Admin/NetworkFields.php:78
+#, php-format
+msgid "%s: may sites change it?"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:78
+msgid "Sites may change this"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:78
+msgid "Locked for all sites"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:89
+#: src/Admin/SecretField.php:19
+msgid "Nothing stored yet."
+msgstr ""
+
+#: src/Admin/NetworkFields.php:89
+#: src/Admin/SecretField.php:19
+msgid "A value is stored. Leave empty to keep it."
+msgstr ""
+
+#: src/Admin/NetworkFields.php:91
+#: src/Admin/SecretField.php:21
+msgid "Delete the stored value"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:100
+msgid "One entry per line."
+msgstr ""
+
+#: src/Admin/NetworkFields.php:104
+msgid "Enabled"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:128
+msgid "Delete local files"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:128
+msgid "Call the endpoint below"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:130
+#: src/Admin/SettingsPage.php:1956
+msgid "Do not limit"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:130
+#: src/Admin/SettingsPage.php:1954
+msgid "Reduce activity"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:130
+#: src/Admin/SettingsPage.php:1955
+msgid "Disable outside editor"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:132
+msgid "Keep preloaded pages in the cache"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:132
+#: src/Admin/SettingsPage.php:494
+msgid "Remove when not visited"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:153
+#: src/Admin/NetworkFields.php:154
+#: src/Admin/SettingsPage.php:360
+#: src/Admin/SettingsPage.php:423
+#: src/Admin/SettingsPage.php:429
+#: src/Admin/SettingsPage.php:1917
+msgid "Automatic purge"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:155
+#: src/Admin/SettingsPage.php:430
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Purge only affected pages"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:156
+#: src/Admin/SettingsPage.php:431
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Collect changes"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:157
+#: src/Admin/SettingsPage.php:435
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Collect for (seconds)"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:159
+#: src/Admin/SettingsPage.php:456
+msgid "Archive pages to purge"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:160
+#: src/Admin/SettingsPage.php:461
+msgid "Purge feeds"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:161
+#: src/Admin/SettingsPage.php:465
+msgid "Feed addresses"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:162
+#: src/Admin/SettingsPage.php:462
+msgid "Purge AMP pages"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:165
+#: src/Admin/SettingsPage.php:361
+#: src/Admin/SettingsPage.php:475
+#: src/Admin/SettingsPage.php:1919
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Preload"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:166
+#: src/Admin/SettingsPage.php:484
+#: src/Admin/SimpleSettingsPage.php:73
+msgid "Preload pages after a purge"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:167
+#: src/Admin/SettingsPage.php:486
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Pages to preload"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:171
+#: src/Admin/SettingsPage.php:492
+#: src/Admin/SettingsPage.php:493
+msgid "Retention of preloaded pages"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:173
+#: src/Admin/SettingsPage.php:362
+#: src/Admin/SettingsPage.php:512
+msgid "Nginx server"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:174
+#: src/Admin/SettingsPage.php:536
+#: src/Admin/SettingsPage.php:1923
+#: src/Admin/SimpleSettingsPage.php:71
+msgid "Cache folder"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:175
+#: src/Admin/SettingsPage.php:557
+#: src/Admin/SettingsPage.php:1924
+msgid "Cache profile"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:176
+#: src/Admin/SettingsPage.php:568
+msgid "Validity (seconds)"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:177
+#: src/Admin/SettingsPage.php:568
+msgid "Remove when not visited for (seconds)"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:178
+#: src/Admin/SettingsPage.php:568
+msgid "Maximum disk space (MiB)"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:179
+#: src/Admin/SettingsPage.php:568
+msgid "Memory for cache keys (MiB)"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:180
+msgid "Cache key template"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:181
+#: src/Admin/SettingsPage.php:582
+msgid "Never cache these addresses"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:182
+#: src/Admin/SettingsPage.php:587
+msgid "Never cache with these cookies"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:183
+#: src/Admin/SettingsPage.php:592
+msgid "Never cache for these browsers or bots"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:184
+#: src/Admin/SettingsPage.php:597
+msgid "Cache despite these URL parameters"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:186
+msgid "Cache storage and Redis"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:189
+#: src/Admin/SettingsPage.php:624
+#: src/Admin/SettingsPage.php:625
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Clearing the whole cache"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:190
+#: src/Admin/SettingsPage.php:643
+msgid "Address of the secured endpoint"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:191
+#: src/Admin/SettingsPage.php:647
+msgid "HTTP method"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:195
+msgid "Redis page-cache prefix"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:200
+msgid "CDN and other servers"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:201
+#: src/Admin/SettingsPage.php:659
+msgid "Also purge Cloudflare"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:202
+#: src/Admin/SettingsPage.php:663
+msgid "Cloudflare zone ID"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:203
+#: src/Admin/SettingsPage.php:666
+msgid "Cloudflare API token"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:204
+#: src/Admin/SettingsPage.php:672
+msgid "Addresses to notify"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:205
+#: src/Admin/SettingsPage.php:676
+msgid "Signing secret"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:207
+#: src/Admin/SettingsPage.php:364
+#: src/Admin/SettingsPage.php:683
+msgid "Advanced"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:208
+#: src/Admin/PermissionFields.php:29
+msgid "Who may purge pages"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:209
+#: src/Admin/OverviewPanel.php:93
+#: src/Admin/SettingsPage.php:693
+msgid "REST API"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:210
+#: src/Admin/SettingsPage.php:702
+msgid "Use the tag index"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:213
+msgid "Tag retention (seconds)"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:214
+#: src/Admin/SettingsPage.php:694
+msgid "Debug headers"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:216
+#: src/Admin/SettingsPage.php:695
+msgid "Inform other caches"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:217
+#: src/Admin/SettingsPage.php:709
+msgid "Heartbeat mode"
+msgstr ""
+
+#: src/Admin/NetworkFields.php:218
+#: src/Admin/SettingsPage.php:723
+msgid "Interval (seconds)"
+msgstr ""
+
+#: src/Admin/NetworkSitesTable.php:23
+msgid "Site"
+msgstr ""
+
+#: src/Admin/NetworkSitesTable.php:23
+msgid "Domain / path"
+msgstr ""
+
+#: src/Admin/NetworkSitesTable.php:23
+msgid "Pending"
+msgstr ""
+
+#: src/Admin/NetworkSitesTable.php:23
+msgid "Failed"
+msgstr ""
+
+#: src/Admin/NetworkSitesTable.php:23
+msgid "Last purge"
+msgstr ""
+
+#: src/Admin/NetworkSitesTable.php:68
+msgid "Purge site"
+msgstr ""
+
+#: src/Admin/NetworkSitesTable.php:68
+msgid "Retry queue"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:23
+msgid "Current setup"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:29
+msgid "Change"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:35
+msgid "Recent purges"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:37
+msgid "Nothing has been purged yet."
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:59
+#, php-format
+msgid "%s address"
+msgid_plural "%s addresses"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/OverviewPanel.php:60
+msgid "Whole cache"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:62
+#, php-format
+msgid "%s (dry run)"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:69
+#, php-format
+msgid "Failed: %s"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:73
+#, php-format
+msgid "%s cache entry removed"
+msgid_plural "%s cache entries removed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/OverviewPanel.php:74
+#, php-format
+msgid "%s cache entry would be removed"
+msgid_plural "%s cache entries would be removed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/OverviewPanel.php:87
+msgid "Manually"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:88
+#, php-format
+msgid "Manually by %s"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:92
+msgid "WP-CLI"
+msgstr ""
+
+#: src/Admin/OverviewPanel.php:94
+msgid "Automatically"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:26
+msgid "Cache coverage"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:27
+#: src/Admin/PageCoveragePanel.php:41
+msgid "Public pages"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:31
+#, php-format
+msgid "%1$s of %2$s cacheable pages in the cache"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:31
+msgid "Cache coverage cannot be determined"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:41
+msgid "In the cache"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:41
+msgid "Expired"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:41
+msgid "Not in the cache"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:41
+msgid "Excluded by rule"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:41
+msgid "Unknown"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:46
+msgid "There is no readable local cache folder, or the cache is stored elsewhere. It is unknown which pages are cached."
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:50
+#, php-format
+msgid "Limited check · %1$s of %2$s pages checked"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:55
+msgid "What is counted"
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:56
+msgid "Counted per URL: the homepage and published content of public post types. Every language version is a separate URL. Archives, pagination and feeds are not included."
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:57
+msgid "Several cache files or key variants of the same URL count as one page."
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:58
+msgid "Expired: the cache file exists but is out of date; Nginx renews it on the next visit. Excluded by rule: the URL is deliberately never cached and does not count as missing. Unknown: the cache file exists but cannot be read."
+msgstr ""
+
+#: src/Admin/PageCoveragePanel.php:59
+#, php-format
+msgid "Reloading checks the cache files on disk without requesting, purging or preloading pages. Up to %s recently changed items are checked."
+msgstr ""
+
+#: src/Admin/PermissionFields.php:30
+msgid "These roles may purge single public pages. Only administrators may clear the whole cache and change settings."
+msgstr ""
+
+#: src/Admin/PermissionFields.php:53
+msgid "Locked: set by the network or by a constant in the server configuration."
+msgstr ""
+
+#: src/Admin/ServerUpdateNotice.php:54
+msgid "Settings saved. The Nginx config has changed: it takes effect after the new config is installed on the server and Nginx is reloaded."
+msgstr ""
+
+#: src/Admin/ServerUpdateNotice.php:63
+#, php-format
+msgid "These entries are saved but ignored, because spaces, quotes, semicolons, \"#\" and braces are not allowed (use \\s for a space): %s"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:105
+#, php-format
+msgid "Nginx Cache (%d)"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:113
+#: src/Admin/SettingsPage.php:359
+msgid "Overview"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:125
+#: src/Admin/SettingsPage.php:316
+#: src/Admin/SettingsPage.php:409
+msgid "Purge and preload"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:131
+#: src/Admin/SettingsPage.php:316
+#: src/Admin/SettingsPage.php:405
+msgid "Dry run (deletes nothing)"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:137
+#, php-format
+msgid "Process pending purges (%d)"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:143
+#: src/Admin/SettingsPage.php:605
+#: src/Admin/SettingsPage.php:610
+#: src/Admin/SimpleSettingsPage.php:100
+msgid "Generated Nginx config"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:157
+#: src/Admin/SettingsPage.php:172
+msgid "You are not allowed to purge this cache."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:187
+msgid "You are not allowed to process this cache queue."
+msgstr ""
+
+#. translators: %s: Queue state, for example "exhausted".
+#: src/Admin/SettingsPage.php:203
+#, php-format
+msgid "External cache follow-up work needs attention (%s). Local purges remain active. Inspect wp nginx-cache side-effects details and retry after resolving the cause."
+msgstr ""
+
+#. translators: %s: Sitemap URL and failure reason.
+#: src/Admin/SettingsPage.php:207
+#, php-format
+msgid "Last sitemap failure: %s"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:213
+msgid "Automatic local purge retries are exhausted. Inspect wp nginx-cache queue details and retry after resolving the cause."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:230
+msgid "The cache is only partly purged so far. The rest continues in the background; see the pending purges."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:230
+#, php-format
+msgid "Dry run stopped early: at least %d entries would be removed. No cache files were changed."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:234
+#: src/Admin/SettingsPage.php:1719
+msgid "Cache purged."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:241
+#, php-format
+msgid "Cache could not be purged: %s"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:242
+#: src/Admin/SettingsPage.php:1730
+msgid "Cache could not be purged."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:249
+#, php-format
+msgid "Dry run completed: %d entries would be removed. No cache files were changed."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:255
+msgid "Cache purged. Pages are now preloaded in the background."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:261
+msgid "Pending purges processed."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:270
+msgid "There are no pending purges."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:276
+msgid "You are not allowed to manage this cache."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:297
+msgid "Cache folder ready"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:298
+msgid "Cache needs attention"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:300
+msgid "Whether Nginx uses it is shown by the cache coverage"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:301
+msgid "Check the cache folder in the Nginx server section"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:304
+msgid "Cache is stored elsewhere"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:305
+msgid "This storage needs no local cache folder. The connection was not checked."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:316
+#: src/Admin/SettingsPage.php:413
+msgid "Process pending purges"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:349
+msgid "Simple view"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:358
+msgid "Nginx Cache settings sections"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:363
+#: src/Admin/SettingsPage.php:618
+msgid "Storage & CDN"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:365
+#: src/Admin/SettingsPage.php:741
+msgid "Tools & diagnostics"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:371
+#: src/Admin/SimpleSettingsPage.php:42
+msgid "Background tasks have not run for more than five minutes. Check the cache worker or the system cron job."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:374
+msgid "Nginx Cache onboarding"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:379
+msgid "Welcome to Nginx Cache!"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:380
+msgid "The setup assistant applies the recommended settings in three steps."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:383
+#: src/Admin/SettingsPage.php:875
+msgid "Get started"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:391
+#: src/Admin/SimpleSettingsPage.php:50
+msgid "Cache files"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:391
+msgid "Files"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:391
+#: src/Admin/SettingsPage.php:392
+msgid "Not available"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:392
+#: src/Admin/SimpleSettingsPage.php:50
+msgid "Cache size"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:392
+msgid "Disk space used"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:393
+#: src/Admin/SimpleSettingsPage.php:50
+msgid "Pending purges"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:393
+msgid "Waiting"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:393
+#: src/Admin/SimpleSettingsPage.php:119
+msgid "None"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:394
+#: src/Admin/SettingsPage.php:700
+#: src/Admin/SimpleSettingsPage.php:50
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Tag index"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:394
+#, php-format
+msgid "%d URLs"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:424
+msgid "When you change content, the plugin removes the affected pages from the cache so visitors see the new version."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:429
+msgid "Purge when content, comments, menus, categories, users or the theme change."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:430
+msgid "Off: every change clears the whole cache."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:431
+msgid "Collects several changes and purges once in the background. Off: every change purges at once."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:436
+msgid "How long changes are collected before the cache is purged."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:453
+msgid "Additional pages to purge"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:458
+msgid "How many pages of a paginated archive are purged after a change."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:461
+msgid "Also purge the feeds of affected archives."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:462
+msgid "Also purge the AMP version of a changed page."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:467
+msgid "One path per line, for example feed/."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:476
+msgid "After a purge, the plugin opens the most important pages itself, so they are fast for the first visitor too."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:479
+msgid "Purge and preload now"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:484
+msgid "All settings in this section only work while this is on."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:488
+#, php-format
+msgid "One address of this site per line. The homepage is always included. Limit: %d pages, including those from the sitemap."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:494
+msgid "Keep preloaded pages in the cache (default)"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:494
+#, php-format
+msgid "A background task requests the preloaded pages again every %d seconds, before they are removed. Needs preload to be on and a cron job that runs every minute."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:494
+msgid "Nginx also removes preloaded pages that nobody visits. Useful for large sites with many rarely visited pages or little disk space."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:504
+msgid "The time limit is set under Nginx server, Limits."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:513
+msgid "Where and how long the web server stores pages."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:517
+msgid "These settings need a server update"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:518
+msgid "Saving only changes the generated config at the end of this section. It takes effect after your host or administrator installs it on the server, tests it and reloads Nginx."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:522
+msgid "Warnings"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:529
+msgid "Incomplete config"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:530
+#, php-format
+msgid "Missing directives: %s"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:534
+msgid "Cache folder and profile"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:550
+#, php-format
+msgid "Must be the folder used in the Nginx config, and PHP must be able to write to it. Source of the value: %s."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:564
+msgid "Limits"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:565
+msgid "All profiles use the same defaults. Raise the validity only when automatic purge works reliably. Cache headers sent by the site can override these values."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:566
+msgid "After the validity ends, Nginx still delivers the old page once and renews it in the background. When the disk space limit is reached, Nginx removes the pages that were not visited for the longest time."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:572
+#, php-format
+msgid "Default: %d."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:578
+msgid "Exceptions from the cache"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:579
+msgid "Most sites need no entries here. Login and admin pages are always excluded, cart, checkout and member areas with the profiles Safe and Commerce."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:584
+msgid "One regular expression per line, compared with the path."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:589
+msgid "One cookie name or regular expression per line."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:594
+msgid "One regular expression per line, compared with the user agent."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:599
+msgid "One regular expression per line. Pages without parameters are always cached."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:607
+#: src/Admin/SettingsPage.php:1539
+msgid "Copy config"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:619
+msgid "Where the cache is stored and which other services are cleared together with it. Most sites can keep the defaults."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:629
+msgid "Local files"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:630
+msgid "Delete the files in the cache folder."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:636
+msgid "Secured endpoint"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:637
+msgid "Call a protected address on the Nginx server that clears the cache."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:657
+#: src/Admin/SettingsPage.php:1925
+msgid "Cloudflare"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:659
+msgid "Marks pages with Cache-Tag headers and purges them at Cloudflare after the local cache. Needs zone ID and API token."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:670
+msgid "Other cache servers"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:674
+msgid "One address per line. Each receives the purged pages, signed with the secret if one is stored."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:676
+msgid "Lets the receiving server check that a request comes from this site."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:684
+msgid "Permissions, interfaces and settings for special cases."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:691
+msgid "Interfaces and diagnostics"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:693
+msgid "Lets other programs purge the cache and read its status. Only for logged-in users with permission."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:694
+msgid "Adds Surrogate-Key and X-SymPress-Cache-Tags headers to pages, for troubleshooting or external cache servers."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:695
+msgid "After a purge, informs integrations for the object cache, OPcache or custom caches."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:695
+msgid "No such integration is active at the moment."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:702
+msgid "Remembers which pages show which content, so that all of them are purged after a change."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:707
+msgid "Heartbeat"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:708
+msgid "WordPress regularly contacts the server while admin pages are open. Fewer requests reduce the load."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:724
+msgid "Only used with “Reduce activity”."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:731
+msgid "Uninstall"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:733
+msgid "Delete data on uninstall"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:733
+msgid "Removes plugin settings, queues and the tag index when the plugin is deleted. Cache files are kept."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:742
+msgid "Measurements, server details, setup assistant and settings transfer."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:747
+msgid "Setup assistant"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:748
+msgid "Applies the recommended settings in three steps."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:751
+msgid "Open setup assistant"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:756
+msgid "Export and import settings"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:757
+msgid "Passwords and other secrets are never exported. Imported values take effect after you save."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:759
+msgid "Export settings"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:760
+msgid "Import settings"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:765
+msgid "Environment"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:768
+msgid "Server"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:769
+msgid "Nginx"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:770
+msgid "Signals"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:771
+msgid "PHP SAPI"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:776
+msgid "Documentation"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:777
+msgid "Read the documentation on GitHub"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:782
+msgid "No unsaved changes."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:783
+#: src/Admin/SimpleSettingsPage.php:82
+msgid "Save changes"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:874
+msgid "Nginx Cache setup"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:877
+msgid "Close setup assistant"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:888
+msgid "1. Cache folder"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:889
+msgid "The cache folder is set under Nginx server. PHP must be able to read and write it. Ask your host for the path if you do not know it."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:892
+msgid "2. Automatic purge and preload"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:893
+msgid "The assistant turns on automatic purge, the queue and preload, limits Heartbeat requests, and keeps the REST API and tag index on. You can change each setting later."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:896
+msgid "3. Install the Nginx config"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:897
+msgid "After saving you find the generated config under Nginx server. Caching only works once it is installed on the server."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:901
+msgid "Back"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:902
+msgid "Next"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:903
+msgid "Save recommended settings"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1524
+msgid "Unsaved changes"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1537
+msgid "Copied"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1610
+msgid "Imported settings are not saved yet."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1631
+msgid "Import failed. Please choose a valid JSON file."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1912
+#: src/Admin/SimpleSettingsPage.php:115
+msgid "On"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1912
+#: src/Admin/SimpleSettingsPage.php:115
+msgid "Off"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1920
+#, php-format
+msgid "On, %s fixed address and the sitemap"
+msgid_plural "On, %s fixed addresses and the sitemap"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/SettingsPage.php:1920
+#, php-format
+msgid "On, %s fixed address"
+msgid_plural "On, %s fixed addresses"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/SettingsPage.php:1932
+msgid "Safe"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1933
+msgid "Commerce"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1934
+msgid "Publishing"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1935
+msgid "Headless"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1936
+msgid "High Traffic"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1943
+msgid "For most sites. Excludes cart, checkout and member areas."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1944
+msgid "For shops and member areas. Currently the same rules as Safe."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1945
+msgid "For magazines and blogs. Not for shops or member areas."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1946
+msgid "For separate frontends: also caches the REST API. Not for shops or member areas."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1947
+msgid "Also caches addresses with a version parameter. Not for shops or member areas."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1963
+msgid "Raises the Heartbeat interval to reduce admin-ajax traffic."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1964
+msgid "Deregisters Heartbeat on frontend and admin screens, while preserving editor screens."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1965
+msgid "Keeps WordPress default Heartbeat behavior."
+msgstr ""
+
+#: src/Admin/SimpleSettingsActions.php:42
+#: src/Settings/UiMode.php:41
+msgid "Cache management permission is required."
+msgstr ""
+
+#: src/Admin/SimpleSettingsActions.php:58
+msgid "Unknown cache settings action."
+msgstr ""
+
+#: src/Admin/SimpleSettingsActions.php:63
+msgid "Settings saved."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:35
+msgid "All settings"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:50
+#, php-format
+msgid "%1$d tags · %2$d rows"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:65
+msgid "Technical statistics (HTTP requests)"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:67
+msgid "Set up the cache"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:68
+msgid "The most important settings for this site. More options are under All settings."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:71
+#: src/Admin/SimpleSettingsPage.php:76
+msgid "Set by the network or by a constant in the server configuration."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:71
+msgid "The folder in which Nginx stores its cache. It must match the Nginx config on the server."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:73
+msgid "Purge automatically when content changes"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:86
+msgid "Presets"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:87
+msgid "Each preset shows its changes before it is applied. Limits and the validity of cached pages stay the same."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:90
+msgid "Small site"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:90
+msgid "Purge at once, preload the homepage and the sitemap. No tag index."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:90
+msgid "Standard site"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:90
+msgid "Collect changes for five seconds and use the tag index."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:90
+msgid "Large site"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:90
+msgid "Collect changes for 15 seconds and preload only changed pages. Needs a cache worker."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:91
+msgid "Preview"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:100
+msgid "Show Nginx config"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:100
+msgid "This config must be installed on the server. The plugin does not change or reload Nginx itself."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:126
+msgid "Preload pages from the sitemap"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:128
+msgid "Preview of changes"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:128
+msgid "Setting"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:128
+#: src/Admin/SimpleSettingsPage.php:131
+msgid "Now"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:128
+#: src/Admin/SimpleSettingsPage.php:131
+msgid "Afterwards"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:131
+msgid "Locked · stays the same"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:137
+msgid "Set up a cache worker that runs regularly. Without it or a reliable cron job, purges can get stuck."
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:140
+msgid "Apply preset"
+msgstr ""
+
+#: src/Admin/SimpleSettingsPage.php:140
+msgid "Cancel"
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:29
+msgid "Cache path is not configured."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:33
+msgid "Cache path must be absolute."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:37
+msgid "Cache path points to a protected project or system directory."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:52
+#, php-format
+msgid "Cache directory could not be created: %s"
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:57
+msgid "Cache directory does not exist."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:59
+msgid "Cache path must not be a symbolic link."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:61
+msgid "Cache path is not a directory."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:63
+msgid "Cache directory is not readable."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:66
+msgid "Cache directory is not writable."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:75
+#, php-format
+msgid "Cache directory is not marked as a managed Nginx cache root. Add %s or use a common Nginx cache file layout before purging."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:122
+msgid "Some files do not look like common Nginx cache entries."
+msgstr ""
+
+#: src/Filesystem/CachePathValidator.php:127
+#, php-format
+msgid "Cache directory could not be inspected: %s"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:41
+msgid "Nginx Cache: cache folder"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:42
+msgid "Nginx Cache: failed purges"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:43
+msgid "Nginx Cache: background tasks"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:44
+msgid "Nginx Cache: preloaded pages"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:45
+msgid "Nginx Cache: Redis connection"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:46
+msgid "Nginx Cache: hit rate measurement"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:47
+msgid "Nginx Cache: purging single sites"
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:60
+msgid "The cache path is writable and recognized as a managed Nginx cache."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:64
+#, php-format
+msgid "%d cache tasks have exhausted their retries."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:69
+msgid "Cron or a recent worker heartbeat is available."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:69
+msgid "WP-Cron is disabled and no worker has reported in five minutes. Schedule wp nginx-cache work."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:74
+msgid "No keep-warm refresh completed within the inactivity window; prewarmed pages may have been evicted. Check the cron runner."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:75
+msgid "The last keep-warm refresh could not warm every target. See wp nginx-cache diagnostics."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:76
+msgid "Prewarm targets are refreshed inside the inactivity window."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:87
+msgid "Redis is reachable."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:90
+msgid "Redis could not be reached within the diagnostic timeout. Check the connection configuration."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:95
+msgid "The cache metrics log is readable."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:95
+msgid "Configure the Nginx metrics log to measure the cache hit rate."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:100
+msgid "The configured backend supports purges restricted to one site."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:100
+msgid "A shared cache root requires a site-aware full purge endpoint. Site purges fail closed until it is configured."
+msgstr ""
+
+#: src/Inspection/SiteHealth.php:102
+msgid "This check does not apply to the current cache backend."
+msgstr ""
+
+#: src/Settings/WordPressCacheSettings.php:769
+msgid "The cache path was not changed. Enter an absolute path that starts with \"/\" and contains no spaces, quotes, semicolons, \"#\" or braces. All other settings were saved."
+msgstr ""

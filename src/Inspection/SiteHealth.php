@@ -28,10 +28,24 @@ final readonly class SiteHealth
      */
     public function tests(array $tests): array
     {
-        foreach (['path', 'queues', 'worker', 'keep_warm', 'redis', 'metrics', 'scope'] as $check) {
-            $tests['direct']['sympress_nginx_cache_' . $check] = ['label' => 'Nginx Cache: ' . $check, 'test' => fn (): array => $this->check($check)];
+        foreach (array_keys($this->labels()) as $check) {
+            $tests['direct']['sympress_nginx_cache_' . $check] = ['label' => $this->labels()[$check], 'test' => fn (): array => $this->check($check)];
         }
         return $tests;
+    }
+
+    /** @return array<string, string> */
+    private function labels(): array
+    {
+        return [
+            'path'      => __('Nginx Cache: cache folder', WordPressCacheSettings::TEXT_DOMAIN),
+            'queues'    => __('Nginx Cache: failed purges', WordPressCacheSettings::TEXT_DOMAIN),
+            'worker'    => __('Nginx Cache: background tasks', WordPressCacheSettings::TEXT_DOMAIN),
+            'keep_warm' => __('Nginx Cache: preloaded pages', WordPressCacheSettings::TEXT_DOMAIN),
+            'redis'     => __('Nginx Cache: Redis connection', WordPressCacheSettings::TEXT_DOMAIN),
+            'metrics'   => __('Nginx Cache: hit rate measurement', WordPressCacheSettings::TEXT_DOMAIN),
+            'scope'     => __('Nginx Cache: purging single sites', WordPressCacheSettings::TEXT_DOMAIN),
+        ];
     }
 
     /** @return array<string, mixed> */
@@ -86,7 +100,7 @@ final readonly class SiteHealth
             $description = $scoped ? __('The configured backend supports purges restricted to one site.', WordPressCacheSettings::TEXT_DOMAIN) : __('A shared cache root requires a site-aware full purge endpoint. Site purges fail closed until it is configured.', WordPressCacheSettings::TEXT_DOMAIN);
         }
         $description = $description !== '' ? $description : __('This check does not apply to the current cache backend.', WordPressCacheSettings::TEXT_DOMAIN);
-        return ['label' => 'Nginx Cache: ' . $name, 'status' => $status, 'badge' => ['label' => 'Nginx Cache', 'color' => 'green'], 'description' => '<p>' . esc_html($description) . '</p>', 'actions' => '', 'test' => 'sympress_nginx_cache_' . $name];
+        return ['label' => $this->labels()[$name], 'status' => $status, 'badge' => ['label' => 'Nginx Cache', 'color' => 'green'], 'description' => '<p>' . esc_html($description) . '</p>', 'actions' => '', 'test' => 'sympress_nginx_cache_' . $name];
     }
 
     /**

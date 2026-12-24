@@ -33,6 +33,13 @@ final readonly class EditorActions
             $bar->add_node(['id' => WordPressCacheSettings::TEXT_DOMAIN, 'title' => __('Nginx Cache', WordPressCacheSettings::TEXT_DOMAIN)]);
         }
         $bar->add_node(['id' => 'sympress-nginx-cache-current', 'parent' => WordPressCacheSettings::TEXT_DOMAIN, 'title' => __('Purge this page', WordPressCacheSettings::TEXT_DOMAIN), 'href' => $this->actionUrl('url', $url, $url)]);
+        // The website has no admin notices, so the result appears in the toolbar.
+        $result = $this->takeResult();
+        if ($result === null) {
+            return;
+        }
+
+        $bar->add_node(['id' => 'sympress-nginx-cache-result', 'title' => '<span role="status">' . esc_html($result['message']) . '</span>']);
     }
 
     public function currentUrl(): string
@@ -174,18 +181,38 @@ final readonly class EditorActions
 
     public function notice(): void
     {
+        $result = $this->takeResult();
+        if ($result === null) {
+            return;
+        }
+
+        echo '<div class="notice notice-' . ($result['successful'] ? 'success' : 'warning') . '"><p>' . esc_html($result['message']) . '</p></div>';
+    }
+
+    /** @return array{successful: bool, message: string}|null */
+    private function takeResult(): ?array
+    {
         $key = self::ACTION . '_' . get_current_user_id();
         $value = get_transient($key);
         if (!is_array($value)) {
-            return;
+            return null;
         }
         delete_transient($key);
-        $message = empty($value['successful']) ? __('No public URLs could be purged.', WordPressCacheSettings::TEXT_DOMAIN) : sprintf($value['queued'] ? __('Queued %d URLs for purge.', WordPressCacheSettings::TEXT_DOMAIN) : __('Purged %d URLs.', WordPressCacheSettings::TEXT_DOMAIN), (int) $value['count']);
-        echo '<div class="notice notice-' . (empty($value['successful']) ? 'warning' : 'success') . '"><p>' . esc_html($message) . '</p></div>';
+        $successful = !empty($value['successful']);
+        $count = (int) $value['count'];
+        $message = $successful
+            ? sprintf($value['queued'] ? _n('Queued %d URL for purge.', 'Queued %d URLs for purge.', $count, WordPressCacheSettings::TEXT_DOMAIN) : _n('Purged %d URL.', 'Purged %d URLs.', $count, WordPressCacheSettings::TEXT_DOMAIN), $count)
+            : __('No public URLs could be purged.', WordPressCacheSettings::TEXT_DOMAIN);
+
+        return ['successful' => $successful, 'message' => $message];
     }
 
     private function actionUrl(string $kind, string $value, string $redirect = ''): string
     {
-        return wp_nonce_url(add_query_arg(['action' => self::ACTION, 'kind' => $kind, 'value' => $value, 'redirect_to' => $redirect !== '' ? $redirect : (wp_get_referer() ?: admin_url())], admin_url('admin-post.php')), self::ACTION);
+        if ($redirect === '') {
+            // Return to the list that shows the link. Quick Edit renders its row through admin-ajax.php, where only the referer names that list.
+            $redirect = wp_doing_ajax() ? (string) wp_get_referer() : remove_query_arg(wp_removable_query_args());
+        }
+        return wp_nonce_url(add_query_arg(['action' => self::ACTION, 'kind' => $kind, 'value' => rawurlencode($value), 'redirect_to' => rawurlencode($redirect)], admin_url('admin-post.php')), self::ACTION);
     }
 }

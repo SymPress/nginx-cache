@@ -78,6 +78,10 @@ try {
         $network = new NetworkSettings();
         $options = new OptionSource($network);
         add_filter('pre_update_option', $options->protectUpdate(...), 10, 3);
+        $network->save(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS, 11);
+        $network->save(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS, 11);
+        check((int) $network->value(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS) === 11, 'an unchanged number can be saved again for the network');
+        delete_site_option($network->name(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS));
         $network->save(WordPressCacheSettings::OPTION_PATH, $root);
         update_option(WordPressCacheSettings::OPTION_PATH, '/wrong-site-root');
         check($settings->cachePath() === $root, 'locked network path wins and tampered site write is ignored');

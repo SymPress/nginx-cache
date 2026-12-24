@@ -20,7 +20,7 @@ final class NetworkSitesTable extends \WP_List_Table
 
     public function get_columns(): array
     {
-        return ['site' => __('Site', WordPressCacheSettings::TEXT_DOMAIN), 'address' => __('Domain / path', WordPressCacheSettings::TEXT_DOMAIN), 'pending' => __('Pending', WordPressCacheSettings::TEXT_DOMAIN), 'exhausted' => __('Exhausted', WordPressCacheSettings::TEXT_DOMAIN), 'last' => __('Last purge', WordPressCacheSettings::TEXT_DOMAIN)];
+        return ['site' => __('Site', WordPressCacheSettings::TEXT_DOMAIN), 'address' => __('Domain / path', WordPressCacheSettings::TEXT_DOMAIN), 'pending' => __('Pending', WordPressCacheSettings::TEXT_DOMAIN), 'exhausted' => __('Failed', WordPressCacheSettings::TEXT_DOMAIN), 'last' => __('Last purge', WordPressCacheSettings::TEXT_DOMAIN)];
     }
 
     public function prepare_items(): void
