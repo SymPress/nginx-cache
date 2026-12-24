@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.6.0 — 2026-12-24
+
+- Translate the whole admin area into German, including formal, Austrian and Swiss German. German and English texts were mixed on the same page before, in every language.
+- Describe settings in plain words, and say which cache profiles are not suitable for shops.
+
 ## 1.5.0 — 2026-12-24
 
 - Say after saving when the Nginx config has changed and must be installed on the server.
