@@ -762,7 +762,13 @@ final readonly class WordPressCacheSettings
             ? (string) sanitize_text_field($path)
             : trim(strip_tags($path)); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- WordPress-free fallback after native sanitizer check.
 
-        return $path === '' || preg_match(self::NGINX_SAFE_PATH, $path) === 1 ? $path : ($this->rawOptionString(self::OPTION_PATH) ?? '');
+        if ($path === '' || preg_match(self::NGINX_SAFE_PATH, $path) === 1) {
+            return $path;
+        }
+        if (function_exists('add_settings_error')) {
+            add_settings_error('sympress_nginx_cache', 'invalid-path', __('The cache path was not changed. Enter an absolute path that starts with "/" and contains no spaces, quotes, semicolons, "#" or braces. All other settings were saved.', self::TEXT_DOMAIN));
+        }
+        return $this->rawOptionString(self::OPTION_PATH) ?? '';
     }
 
     public function sanitizeTextarea(mixed $value): string

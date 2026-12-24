@@ -68,7 +68,8 @@ final readonly class NetworkSettings
             wp_cache_delete(get_current_network_id() . ':' . self::POLICIES, 'site-options');
             wp_cache_delete(get_current_network_id() . ':' . $this->name($option), 'site-options');
             wp_cache_delete(get_current_network_id() . ':notoptions', 'site-options');
-            if (!update_site_option($this->name($option), $value) && get_site_option($this->name($option)) !== $value) {
+            // WordPress stores numbers as text and reports an unchanged value as "not updated".
+            if (!update_site_option($this->name($option), $value) && maybe_serialize(get_site_option($this->name($option))) !== (is_int($value) ? (string) $value : maybe_serialize($value))) {
                 throw new \RuntimeException('Unable to save the network cache setting.');
             }
             $policies = get_site_option(self::POLICIES, []);
