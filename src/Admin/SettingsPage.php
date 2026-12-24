@@ -362,7 +362,7 @@ final readonly class SettingsPage
                 </header>
 
                 <hr class="wp-header-end" />
-                <?php settings_errors('sympress_nginx_cache'); ?>
+                <?php settings_errors(); ?>
 
                 <div class="sympress-cache-shell">
                     <nav class="sympress-cache-tabs" aria-label="<?php echo esc_attr__('Nginx Cache settings sections', WordPressCacheSettings::TEXT_DOMAIN); ?>">
@@ -1753,6 +1753,7 @@ final readonly class SettingsPage
                     return;
                 }
 
+                const form = root.querySelector('[data-sympress-settings-form]');
                 const tabs = [...root.querySelectorAll('[data-sympress-tab]')];
                 const panels = [...root.querySelectorAll('[data-sympress-panel]')];
                 const selectTab = (id, pushHash = true) => {
@@ -1762,6 +1763,10 @@ final readonly class SettingsPage
                         tab.setAttribute('aria-pressed', active ? 'true' : 'false');
                     });
                     panels.forEach((panel) => panel.classList.toggle('is-active', panel.dataset.sympressPanel === id));
+                    if (form) {
+                        // The browser carries this fragment through the redirect, so saving returns to the same section.
+                        form.action = `options.php#${id}`;
+                    }
                     if (pushHash && window.history.replaceState) {
                         window.history.replaceState(null, '', `#${id}`);
                     }
@@ -1771,12 +1776,15 @@ final readonly class SettingsPage
                 root.querySelectorAll('[data-sympress-tab-jump]').forEach((button) => {
                     button.addEventListener('click', () => selectTab(button.dataset.sympressTabJump || 'dashboard'));
                 });
-                const initial = window.location.hash.replace('#', '');
-                if (initial && panels.some((panel) => panel.dataset.sympressPanel === initial)) {
-                    selectTab(initial, false);
-                }
+                const selectFromHash = () => {
+                    const id = window.location.hash.replace('#', '');
+                    if (panels.some((panel) => panel.dataset.sympressPanel === id)) {
+                        selectTab(id, false);
+                    }
+                };
+                selectFromHash();
+                window.addEventListener('hashchange', selectFromHash);
 
-                const form = root.querySelector('[data-sympress-settings-form]');
                 const dirty = root.querySelector('[data-sympress-dirty-state]');
                 if (form && dirty) {
                     form.addEventListener('input', () => {
