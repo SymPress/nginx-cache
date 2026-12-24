@@ -48,6 +48,10 @@ services:
         tags:
             - { name: kernel.hook, hook: 'pre_update_option', method: protectUpdate, type: filter, accepted_args: 3 }
 
+    SymPress\NginxCache\Translation\GermanLocaleFallback:
+        tags:
+            - { name: kernel.hook, hook: 'load_textdomain_mofile', method: file, type: filter, accepted_args: 2 }
+
     SymPress\NginxCache\Settings\UiMode:
         tags:
             - { name: kernel.hook, hook: 'init', method: initialize, priority: 0 }
