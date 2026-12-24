@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.5.0 — 2026-12-24
+
+- Say after saving when the Nginx config has changed and must be installed on the server.
+- Name cache exceptions that are ignored because they contain characters Nginx does not accept. Only a comment in the generated config mentioned this before.
+- Keep keyboard focus inside the setup assistant, and describe what it really changes.
+
 ## 1.4.0 — 2026-12-24
 
 - Group the advanced view by task: Overview, Automatic purge, Preload, Nginx server, Storage & CDN, Advanced, Tools & diagnostics. Old links to a section still work.
