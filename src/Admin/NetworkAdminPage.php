@@ -49,27 +49,50 @@ final readonly class NetworkAdminPage
             $values = isset($_POST['values']) && is_array($_POST['values']) ? wp_unslash($_POST['values']) : [];
             // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Every policy is compared to the exact network literal before use.
             $policies = isset($_POST['policies']) && is_array($_POST['policies']) ? wp_unslash($_POST['policies']) : [];
+            $clear = isset($_POST['clear']) && is_array($_POST['clear']) ? array_map(sanitize_key(...), wp_unslash($_POST['clear'])) : [];
             $sanitized = [];
+            $errors = [];
             foreach (ConfigurationCatalog::defaults() as $option => $default) {
+                if (ConfigurationCatalog::secret($option) && ($clear[$option] ?? '') === '1') {
+                    $sanitized[$option] = '';
+                    continue;
+                }
                 if (!array_key_exists($option, $values) || (ConfigurationCatalog::secret($option) && $values[$option] === '')) {
                     continue;
                 }
-                $sanitized[$option] = $this->configuration->sanitize($option, $values[$option]);
+                $known = count(get_settings_errors());
+                try {
+                    $value = $this->configuration->sanitize($option, $values[$option]);
+                } catch (\InvalidArgumentException | \RuntimeException $exception) {
+                    $errors[] = $exception->getMessage();
+                    continue;
+                }
+                // A sanitizer that reports an error returns the site value, which must not become the network value.
+                if (count(get_settings_errors()) !== $known) {
+                    continue;
+                }
+
+                $sanitized[$option] = $value;
             }
             foreach ($sanitized as $option => $value) {
                 $this->network->save($option, $value, ($policies[$option] ?? '') === 'network' ? 'network' : 'default');
             }
+            foreach ($errors as $error) {
+                add_settings_error('sympress_nginx_cache', 'network-value', sprintf(__('Not saved: %s', WordPressCacheSettings::TEXT_DOMAIN), $error));
+            }
+            $message = __('Network settings saved.', WordPressCacheSettings::TEXT_DOMAIN);
             $tab = 'settings';
         } elseif ($operation === 'network') {
             $domain = get_network()->domain ?? '';
             $confirmation = isset($_POST['confirmation']) && is_string($_POST['confirmation']) ? trim(sanitize_text_field(wp_unslash($_POST['confirmation']))) : '';
             if (!hash_equals($domain, $confirmation)) {
-                wp_die(esc_html__('Enter the exact network domain to confirm this purge.', WordPressCacheSettings::TEXT_DOMAIN));
+                wp_die(esc_html__('Enter the exact network domain to confirm this purge.', WordPressCacheSettings::TEXT_DOMAIN), '', ['back_link' => true]);
             }
             $result = $this->cache->purgeConfiguredPath(PurgeRequest::full('network-admin', 'admin-network', scope: PurgeScope::Network));
             if (!$result->successful) {
                 wp_die(esc_html($result->message));
             }
+            $message = sprintf(_n('Network cache purged. %s cache entry removed.', 'Network cache purged. %s cache entries removed.', $result->removedEntries, WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($result->removedEntries));
             $tab = 'network';
         } elseif (in_array($operation, ['purge_site', 'retry'], true)) {
             $id = isset($_REQUEST['site_id']) ? absint($_REQUEST['site_id']) : 0;
@@ -82,8 +105,10 @@ final readonly class NetworkAdminPage
                 if ($operation === 'retry') {
                     $this->queue->retry();
                     $this->effects->retry();
+                    $message = sprintf(__('Queue of %s will be retried.', WordPressCacheSettings::TEXT_DOMAIN), get_bloginfo('name'));
                 } else {
                     $this->queue->enqueue(PurgeRequest::full('network-admin-site', 'admin-network'));
+                    $message = sprintf(__('Purge of %s is queued and runs in the background.', WordPressCacheSettings::TEXT_DOMAIN), get_bloginfo('name'));
                 }
             } finally {
                 restore_current_blog();
@@ -91,7 +116,9 @@ final readonly class NetworkAdminPage
         } else {
             wp_die(esc_html__('Unknown network cache action.', WordPressCacheSettings::TEXT_DOMAIN));
         }
-        wp_safe_redirect(add_query_arg(['page' => 'sympress-nginx-cache', 'tab' => $tab, 'updated' => 'true'], network_admin_url('settings.php')));
+        add_settings_error('sympress_nginx_cache', 'network-updated', $message, 'success');
+        set_transient('settings_errors', get_settings_errors(), 30);
+        wp_safe_redirect(add_query_arg(['page' => 'sympress-nginx-cache', 'tab' => $tab, 'settings-updated' => 'true'], network_admin_url('settings.php')));
         exit;
     }
 
@@ -106,10 +133,11 @@ final readonly class NetworkAdminPage
         ?>
         <div class="wrap sympress-network">
             <h1><?php echo esc_html__('Nginx Cache · Network', WordPressCacheSettings::TEXT_DOMAIN); ?></h1>
-            <p><?php echo esc_html__('Manage shared configuration and site queues from one place.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+            <?php settings_errors(); ?>
+            <p><?php echo esc_html__('Settings and purges for all sites in this network.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
             <nav class="nav-tab-wrapper" aria-label="<?php echo esc_attr__('Network cache views', WordPressCacheSettings::TEXT_DOMAIN); ?>">
-                <?php foreach (['settings' => __('Settings', WordPressCacheSettings::TEXT_DOMAIN), 'sites' => __('Sites', WordPressCacheSettings::TEXT_DOMAIN), 'network' => __('Network', WordPressCacheSettings::TEXT_DOMAIN)] as $key => $label) : ?>
-                    <a class="nav-tab <?php echo $tab === $key ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url(add_query_arg(['page' => 'sympress-nginx-cache', 'tab' => $key], network_admin_url('settings.php'))); ?>"><?php echo esc_html($label); ?></a>
+                <?php foreach (['settings' => __('Settings', WordPressCacheSettings::TEXT_DOMAIN), 'sites' => __('Sites', WordPressCacheSettings::TEXT_DOMAIN), 'network' => __('Purge and server map', WordPressCacheSettings::TEXT_DOMAIN)] as $key => $label) : ?>
+                    <a class="nav-tab <?php echo $tab === $key ? 'nav-tab-active' : ''; ?>" <?php echo $tab === $key ? 'aria-current="page"' : ''; ?> href="<?php echo esc_url(add_query_arg(['page' => 'sympress-nginx-cache', 'tab' => $key], network_admin_url('settings.php'))); ?>"><?php echo esc_html($label); ?></a>
                 <?php endforeach; ?>
             </nav>
             <?php if ($tab === 'settings') {
@@ -133,35 +161,8 @@ final readonly class NetworkAdminPage
     private function settings(): void
     {
         $this->form('settings');
-        echo '<p>' . esc_html__('Network-managed values are locked for sites. Defaults allow site overrides. Existing site options are retained.', WordPressCacheSettings::TEXT_DOMAIN) . '</p><table class="form-table"><tbody>';
-        foreach (ConfigurationCatalog::defaults() as $option => $default) {
-            $value = $this->network->value($option, $default);
-            $id = 'network-' . $option;
-            $label = ucwords(str_replace('_', ' ', str_replace(['sympress_nginx_cache_', 'nginx_'], '', $option)));
-            echo '<tr><th scope="row"><label for="' . esc_attr($id) . '">' . esc_html($label) . '</label></th><td>';
-            if (is_array($default)) {
-                $value = is_array($value) ? $value : [];
-                echo '<input type="hidden" name="values[' . esc_attr($option) . '][]" value="" />';
-                foreach (wp_roles()->get_names() as $role => $name) {
-                    if ($role === 'administrator') {
-                        continue;
-                    }
-                    echo '<label><input type="checkbox" name="values[' . esc_attr($option) . '][]" value="' . esc_attr($role) . '" ' . checked(in_array($role, $value, true), true, false) . ' /> ' . esc_html(translate_user_role($name)) . '</label><br />';
-                }
-            } else {
-                echo '<input class="regular-text" id="' . esc_attr($id) . '" type="' . (ConfigurationCatalog::secret($option) ? 'password' : (is_int($default) ? 'number' : 'text')) . '" name="values[' . esc_attr($option) . ']" value="' . esc_attr(ConfigurationCatalog::secret($option) ? '' : (string) $value) . '" autocomplete="off" />';
-                if (ConfigurationCatalog::secret($option)) {
-                    echo '<p class="description">' . esc_html__('Leave empty to retain the stored credential.', WordPressCacheSettings::TEXT_DOMAIN) . '</p>';
-                }
-            }
-            if ($this->network->mandatory($option)) {
-                echo '<p class="description">' . esc_html__('Managed by the network.', WordPressCacheSettings::TEXT_DOMAIN) . '</p>';
-            } else {
-                echo '<select aria-label="' . esc_attr__('Setting policy', WordPressCacheSettings::TEXT_DOMAIN) . '" name="policies[' . esc_attr($option) . ']"><option value="default" ' . selected($this->network->policy($option), 'default', false) . '>' . esc_html__('Site may override', WordPressCacheSettings::TEXT_DOMAIN) . '</option><option value="network" ' . selected($this->network->policy($option), 'network', false) . '>' . esc_html__('Managed by network', WordPressCacheSettings::TEXT_DOMAIN) . '</option></select>';
-            }
-            echo '</td></tr>';
-        }
-        echo '</tbody></table>';
+        echo '<p>' . esc_html__('Choose for each setting whether sites may change it. Locked settings replace the value of every site; the site keeps its own value in case you unlock the setting later. Saving stores all values on this page.', WordPressCacheSettings::TEXT_DOMAIN) . '</p>';
+        (new NetworkFields($this->network))->render();
         submit_button(__('Save network settings', WordPressCacheSettings::TEXT_DOMAIN));
         echo '</form>';
     }

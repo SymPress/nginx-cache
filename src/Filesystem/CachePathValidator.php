@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SymPress\NginxCache\Filesystem;
 
+use SymPress\NginxCache\Settings\WordPressCacheSettings;
 use SymPress\NginxCache\Value\PathValidation;
 use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use Symfony\Component\Filesystem\Filesystem;
@@ -25,15 +26,15 @@ final readonly class CachePathValidator
         $warnings = [];
 
         if ($path === '') {
-            return new PathValidation($path, ['Cache path is not configured.']);
+            return new PathValidation($path, [__('Cache path is not configured.', WordPressCacheSettings::TEXT_DOMAIN)]);
         }
 
         if (!$this->filesystem->isAbsolutePath($path)) {
-            $errors[] = 'Cache path must be absolute.';
+            $errors[] = __('Cache path must be absolute.', WordPressCacheSettings::TEXT_DOMAIN);
         }
 
         if ($this->isProtectedPath($path)) {
-            $errors[] = 'Cache path points to a protected project or system directory.';
+            $errors[] = __('Cache path points to a protected project or system directory.', WordPressCacheSettings::TEXT_DOMAIN);
         }
 
         if ($errors !== []) {
@@ -48,21 +49,21 @@ final readonly class CachePathValidator
                     $this->filesystem->touch(sprintf('%s/%s', $path, self::SENTINEL_FILE));
                 }
             } catch (IOExceptionInterface $exception) {
-                $errors[] = sprintf('Cache directory could not be created: %s', $exception->getMessage());
+                $errors[] = sprintf(__('Cache directory could not be created: %s', WordPressCacheSettings::TEXT_DOMAIN), $exception->getMessage());
             }
         }
 
         if (!file_exists($path)) {
-            $errors[] = 'Cache directory does not exist.';
+            $errors[] = __('Cache directory does not exist.', WordPressCacheSettings::TEXT_DOMAIN);
         } elseif (is_link($path)) {
-            $errors[] = 'Cache path must not be a symbolic link.';
+            $errors[] = __('Cache path must not be a symbolic link.', WordPressCacheSettings::TEXT_DOMAIN);
         } elseif (!is_dir($path)) {
-            $errors[] = 'Cache path is not a directory.';
+            $errors[] = __('Cache path is not a directory.', WordPressCacheSettings::TEXT_DOMAIN);
         } elseif (!is_readable($path)) {
-            $errors[] = 'Cache directory is not readable.';
+            $errors[] = __('Cache directory is not readable.', WordPressCacheSettings::TEXT_DOMAIN);
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Purging requires the local process to write the validated private cache root.
         } elseif (!is_writable($path)) {
-            $errors[] = 'Cache directory is not writable.';
+            $errors[] = __('Cache directory is not writable.', WordPressCacheSettings::TEXT_DOMAIN);
         }
 
         if ($errors !== [] || !is_dir($path)) {
@@ -71,7 +72,7 @@ final readonly class CachePathValidator
 
         if ($destructiveOperation && !$this->isTrustedPurgeRoot($path)) {
             $errors[] = sprintf(
-                'Cache directory is not marked as a managed Nginx cache root. Add %s or use a common Nginx cache file layout before purging.',
+                __('Cache directory is not marked as a managed Nginx cache root. Add %s or use a common Nginx cache file layout before purging.', WordPressCacheSettings::TEXT_DOMAIN),
                 self::SENTINEL_FILE,
             );
 
@@ -118,12 +119,12 @@ final readonly class CachePathValidator
                     continue;
                 }
 
-                return 'Some files do not look like common Nginx cache entries.';
+                return __('Some files do not look like common Nginx cache entries.', WordPressCacheSettings::TEXT_DOMAIN);
             }
 
             return $checked === 0 ? null : null;
         } catch (\Throwable $exception) {
-            return sprintf('Cache directory could not be inspected: %s', $exception->getMessage());
+            return sprintf(__('Cache directory could not be inspected: %s', WordPressCacheSettings::TEXT_DOMAIN), $exception->getMessage());
         }
     }
 

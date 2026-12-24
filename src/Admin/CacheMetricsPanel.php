@@ -33,21 +33,21 @@ final readonly class CacheMetricsPanel
         $windowMinutes = max(1, (int) ceil((int) ($metrics['window_seconds'] ?? 3600) / 60));
         $states = is_array($metrics['states'] ?? null) ? $metrics['states'] : [];
         $emptyDescription = match ($metrics['log_state'] ?? 'unavailable') {
-            'no_requests' => __('In diesem Messfenster wurden keine cachefähigen Anfragen erfasst.', WordPressCacheSettings::TEXT_DOMAIN),
-            'missing' => __('Das Nginx-Messprotokoll fehlt. Prüfe die Messkonfiguration unter Tools.', WordPressCacheSettings::TEXT_DOMAIN),
-            'unreadable' => __('Das Nginx-Messprotokoll ist nicht lesbar. Prüfe Pfad und Zugriffsrechte unter Tools.', WordPressCacheSettings::TEXT_DOMAIN),
-            default => __('Keine Messdaten verfügbar. Prüfe die Messkonfiguration unter Tools.', WordPressCacheSettings::TEXT_DOMAIN),
+            'no_requests' => __('No cacheable requests were recorded in this period.', WordPressCacheSettings::TEXT_DOMAIN),
+            'missing' => __('The Nginx metrics log is missing. Install the metrics part of the generated Nginx config to measure the hit rate.', WordPressCacheSettings::TEXT_DOMAIN),
+            'unreadable' => __('The Nginx metrics log cannot be read. Check its path and file permissions on the server.', WordPressCacheSettings::TEXT_DOMAIN),
+            default => __('No measurements available. Check the metrics part of the generated Nginx config.', WordPressCacheSettings::TEXT_DOMAIN),
         };
         ?>
         <section class="sympress-cache-performance" aria-labelledby="sympress-cache-performance-title">
             <div class="sympress-performance-heading">
-                <h2 id="sympress-cache-performance-title"><?php echo esc_html__('HTTP-Trefferquote', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
-                <span class="sympress-performance-window"><?php echo esc_html(sprintf(__('Letzte %s Minuten', WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($windowMinutes))); ?></span>
+                <h2 id="sympress-cache-performance-title"><?php echo esc_html__('HTTP hit rate', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                <span class="sympress-performance-window"><?php echo esc_html(sprintf(__('Last %s minutes', WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($windowMinutes))); ?></span>
             </div>
-            <p class="sympress-performance-window"><?php echo esc_html__('Zählt einzelne HTTP-Anfragen, nicht unterschiedliche Seiten oder Besucher. Wiederholte Abrufe, Bots und Vorwärmung zählen mit; ältere Anfragen fallen laufend aus dem gleitenden Zeitfenster.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+            <p class="sympress-performance-window"><?php echo esc_html__('Counts single HTTP requests, not different pages or visitors. Repeated requests, bots and preloading are included; older requests drop out continuously.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
             <div class="sympress-performance-result">
                 <strong class="sympress-performance-rate" data-sympress-hit-rate><?php echo esc_html($hitRate !== null ? number_format_i18n($hitRate, 1) . ' %' : '—'); ?></strong>
-                <p><?php echo esc_html($hasData ? sprintf(__('%1$s von %2$s Anfragen aus Cache', WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($hits), number_format_i18n($requests)) : (($metrics['log_state'] ?? '') === 'no_requests' ? __('Keine Anfragen im Messfenster', WordPressCacheSettings::TEXT_DOMAIN) : __('Keine Messdaten verfügbar', WordPressCacheSettings::TEXT_DOMAIN))); ?></p>
+                <p><?php echo esc_html($hasData ? sprintf(__('%1$s of %2$s requests from cache', WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($hits), number_format_i18n($requests)) : (($metrics['log_state'] ?? '') === 'no_requests' ? __('No requests in this period', WordPressCacheSettings::TEXT_DOMAIN) : __('No measurements available', WordPressCacheSettings::TEXT_DOMAIN))); ?></p>
             </div>
             <?php if ($hitRate !== null) : ?>
                 <div class="sympress-performance-bar" aria-hidden="true">
@@ -55,26 +55,26 @@ final readonly class CacheMetricsPanel
                     <span class="sympress-performance-bar__fresh" style="width: <?php echo esc_attr((string) (100 - $hitRate)); ?>%"></span>
                 </div>
                 <div class="sympress-performance-totals">
-                    <span><i class="sympress-performance-dot" aria-hidden="true"></i><strong data-sympress-cache-hits><?php echo esc_html(number_format_i18n($hits)); ?></strong> <?php echo esc_html__('aus Cache', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                    <span><i class="sympress-performance-dot sympress-performance-dot--fresh" aria-hidden="true"></i><strong data-sympress-cache-fresh><?php echo esc_html(number_format_i18n($requests - $hits)); ?></strong> <?php echo esc_html__('neu angefragt', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                    <span><i class="sympress-performance-dot" aria-hidden="true"></i><strong data-sympress-cache-hits><?php echo esc_html(number_format_i18n($hits)); ?></strong> <?php echo esc_html__('from cache', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                    <span><i class="sympress-performance-dot sympress-performance-dot--fresh" aria-hidden="true"></i><strong data-sympress-cache-fresh><?php echo esc_html(number_format_i18n($requests - $hits)); ?></strong> <?php echo esc_html__('newly requested', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                 </div>
             <?php else : ?>
                 <p class="sympress-performance-empty"><?php echo esc_html($emptyDescription); ?></p>
             <?php endif; ?>
             <div class="sympress-performance-meta">
                 <?php if ($hasData) : ?>
-                    <span class="<?php echo esc_attr($smallSample ? 'sympress-performance-note' : 'sympress-performance-count'); ?>"><?php echo esc_html(sprintf($smallSample ? __('Kleine Datenbasis · %s Anfragen', WordPressCacheSettings::TEXT_DOMAIN) : __('%s Anfragen', WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($requests))); ?></span>
+                    <span class="<?php echo esc_attr($smallSample ? 'sympress-performance-note' : 'sympress-performance-count'); ?>"><?php echo esc_html(sprintf($smallSample ? __('Little data · %s requests', WordPressCacheSettings::TEXT_DOMAIN) : __('%s requests', WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($requests))); ?></span>
                 <?php endif; ?>
                 <?php if ($sampled) : ?>
-                    <span class="sympress-performance-note"><?php echo esc_html__('Begrenzte Stichprobe', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                    <span class="sympress-performance-note"><?php echo esc_html__('Limited sample', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                 <?php endif; ?>
                 <?php if ($coverageGap) : ?>
-                    <span class="sympress-performance-note" data-sympress-coverage-gap><?php echo esc_html__('Messfenster unvollständig', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                    <span class="sympress-performance-note" data-sympress-coverage-gap><?php echo esc_html__('Period incomplete', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                 <?php endif; ?>
-                <span><?php echo esc_html__('Stand', WordPressCacheSettings::TEXT_DOMAIN); ?> <time datetime="<?php echo esc_attr((string) wp_date('c', $measuredAt)); ?>"><?php echo esc_html((string) wp_date('H:i', $measuredAt)); ?></time></span>
+                <span><?php echo esc_html__('As of', WordPressCacheSettings::TEXT_DOMAIN); ?> <time datetime="<?php echo esc_attr((string) wp_date('c', $measuredAt)); ?>"><?php echo esc_html((string) wp_date('H:i', $measuredAt)); ?></time></span>
             </div>
             <details class="sympress-performance-details" data-sympress-metric-details>
-                <summary><?php echo esc_html__('Messdetails & Zählweise', WordPressCacheSettings::TEXT_DOMAIN); ?></summary>
+                <summary><?php echo esc_html__('Details and counting method', WordPressCacheSettings::TEXT_DOMAIN); ?></summary>
                 <?php if ($hasData) : ?>
                     <dl class="sympress-performance-states">
                         <?php foreach (['HIT', 'MISS', 'EXPIRED', 'STALE', 'UPDATING', 'REVALIDATED'] as $state) : ?>
@@ -82,18 +82,18 @@ final readonly class CacheMetricsPanel
                         <?php endforeach; ?>
                     </dl>
                 <?php endif; ?>
-                <p><?php echo esc_html__('HIT, STALE, UPDATING und REVALIDATED zählen als Cache-Treffer. MISS und EXPIRED benötigen eine neue Antwort.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-                <p><?php echo esc_html__('BYPASS, Admin- und angemeldete Anfragen sind ausgeschlossen. Prewarm-Abrufe zählen mit.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                <p><?php echo esc_html__('HIT, STALE, UPDATING and REVALIDATED count as cache hits. MISS and EXPIRED need a new response.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                <p><?php echo esc_html__('BYPASS, admin and logged-in requests are excluded. Preload requests are included.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                 <?php if ($smallSample) : ?>
-                    <p><?php echo esc_html__('Unter 100 Anfragen: Ein einzelner MISS verändert die Quote deutlich.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                    <p><?php echo esc_html__('Fewer than 100 requests: a single MISS changes the rate noticeably.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                 <?php endif; ?>
                 <?php if ($coverageGap) : ?>
-                    <p><?php echo esc_html__('Ein rotiertes Messprotokoll mit Anfragen aus dem Messfenster ist nicht lesbar, etwa weil es bereits komprimiert wurde. Anfragen und Quote decken nicht das volle Zeitfenster ab.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                    <p><?php echo esc_html__('A rotated metrics log for this period cannot be read, for example because it is already compressed. Requests and rate do not cover the full period.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                 <?php endif; ?>
                 <?php if ($sampled) : ?>
-                    <p><?php echo esc_html__('Die Quote basiert auf einem begrenzten Ausschnitt des Messprotokolls. Weitere Anfragen im Messfenster können fehlen.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                    <p><?php echo esc_html__('The rate is based on a limited part of the metrics log. Further requests in this period may be missing.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                 <?php endif; ?>
-                <p><?php echo esc_html(sprintf(__('Aktualisierung beim Neuladen · Messfenster: letzte %s Minuten.', WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($windowMinutes))); ?></p>
+                <p><?php echo esc_html(sprintf(__('Updated when the page is reloaded · Period: last %s minutes.', WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($windowMinutes))); ?></p>
             </details>
         </section>
         <?php
