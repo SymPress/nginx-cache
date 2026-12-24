@@ -60,7 +60,7 @@ foreach ([WordPressCacheSettings::OPTION_PREWARM_ENABLED, WordPressCacheSettings
     $preloadFields = $adminXpath->query(sprintf('//*[@name="%s"]', $preloadOption))->length;
     check($preloadFields > 0 && $preloadFields === $adminXpath->query(sprintf('//section[@data-sympress-panel="preload"]//*[@name="%s"]', $preloadOption))->length, 'preload setting is only rendered in the Preload tab: ' . $preloadOption);
 }
-check($adminXpath->query('//section[@data-sympress-panel="dashboard"]//*[@data-sympress-tab-jump="preload"]')->length === 1, 'dashboard links to the central preload configuration');
+check($adminXpath->query('//section[@data-sympress-panel="dashboard"]//a[@href="#preload"]')->length === 1, 'dashboard links to the central preload configuration');
 
 // Issue #73: the follow-up notice names the queue state and the recorded sitemap failure.
 $followUpNotice = static function (string $state) use ($container): string {

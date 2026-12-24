@@ -10,6 +10,7 @@ use SymPress\NginxCache\Inspection\CacheStatusInspector;
 use SymPress\NginxCache\Inspection\Diagnostics;
 use SymPress\NginxCache\Inspection\PageCoverageInspector;
 use SymPress\NginxCache\Purge\CacheManager;
+use SymPress\NginxCache\Purge\PurgeHistoryRepository;
 use SymPress\NginxCache\Purge\PurgeQueueProcessor;
 use SymPress\NginxCache\Purge\PurgeSideEffectProcessor;
 use SymPress\NginxCache\Purge\SitemapUrlProvider;
@@ -46,6 +47,7 @@ final readonly class SettingsPage
         private ?UiMode $mode = null,
         private ?SimpleSettingsPage $simplePage = null,
         private ?PageCoverageInspector $coverage = null,
+        private ?PurgeHistoryRepository $history = null,
     ) {
     }
 
@@ -108,7 +110,7 @@ final readonly class SettingsPage
         $adminBar->add_node([
             'parent' => 'sympress-nginx-cache',
             'id'     => 'sympress-nginx-cache-dashboard',
-            'title'  => __('Dashboard', WordPressCacheSettings::TEXT_DOMAIN),
+            'title'  => __('Overview', WordPressCacheSettings::TEXT_DOMAIN),
             'href'   => $this->pageUrl('#dashboard'),
         ]);
         $adminBar->add_node([
@@ -120,26 +122,26 @@ final readonly class SettingsPage
         $adminBar->add_node([
             'parent' => 'sympress-nginx-cache',
             'id'     => 'sympress-nginx-cache-purge-prewarm',
-            'title'  => __('Purge and prewarm', WordPressCacheSettings::TEXT_DOMAIN),
+            'title'  => __('Purge and preload', WordPressCacheSettings::TEXT_DOMAIN),
             'href'   => $this->purgeActionUrl(false, true),
         ]);
         $adminBar->add_node([
             'parent' => 'sympress-nginx-cache',
             'id'     => 'sympress-nginx-cache-dry-run',
-            'title'  => __('Dry run', WordPressCacheSettings::TEXT_DOMAIN),
+            'title'  => __('Dry run (deletes nothing)', WordPressCacheSettings::TEXT_DOMAIN),
             'href'   => $this->purgeActionUrl(true),
         ]);
         $adminBar->add_node([
             'parent' => 'sympress-nginx-cache',
             'id'     => 'sympress-nginx-cache-flush-queue',
-            'title'  => sprintf(__('Process purge queue (%d)', WordPressCacheSettings::TEXT_DOMAIN), $queueCount),
+            'title'  => sprintf(__('Process pending purges (%d)', WordPressCacheSettings::TEXT_DOMAIN), $queueCount),
             'href'   => $this->queueActionUrl(),
         ]);
         $adminBar->add_node([
             'parent' => 'sympress-nginx-cache',
             'id'     => 'sympress-nginx-cache-config',
             'title'  => __('Generated Nginx config', WordPressCacheSettings::TEXT_DOMAIN),
-            'href'   => $this->pageUrl('#tools'),
+            'href'   => $this->pageUrl('#cache'),
         ]);
     }
 
@@ -225,7 +227,7 @@ final readonly class SettingsPage
 
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
         if (in_array($message, ['partial', 'dry-run-partial'], true)) {
-            $this->renderNotice($message === 'partial' ? __('Site scan is incomplete. The worker continues the remaining scan; check queue status for completion.', WordPressCacheSettings::TEXT_DOMAIN) : sprintf(__('Dry run stopped at the scan budget: at least %d entries match. No cache files were changed.', WordPressCacheSettings::TEXT_DOMAIN), $notice['entries']), 'warning');
+            $this->renderNotice($message === 'partial' ? __('The cache is only partly purged so far. The rest continues in the background; see the pending purges.', WordPressCacheSettings::TEXT_DOMAIN) : sprintf(__('Dry run stopped early: at least %d entries would be removed. No cache files were changed.', WordPressCacheSettings::TEXT_DOMAIN), $notice['entries']), 'warning');
             return;
         }
         if ($message === 'purged') {
@@ -250,13 +252,13 @@ final readonly class SettingsPage
         }
 
         if ($message === 'purged-prewarm') {
-            $this->renderNotice(__('Cache purged. Prewarm and follow-up tasks were queued when available.', WordPressCacheSettings::TEXT_DOMAIN), 'success');
+            $this->renderNotice(__('Cache purged. Pages are now preloaded in the background.', WordPressCacheSettings::TEXT_DOMAIN), 'success');
 
             return;
         }
 
         if ($message === 'queue-flushed') {
-            $this->renderNotice(__('Purge queue processed.', WordPressCacheSettings::TEXT_DOMAIN), 'success');
+            $this->renderNotice(__('Pending purges processed.', WordPressCacheSettings::TEXT_DOMAIN), 'success');
 
             return;
         }
@@ -265,7 +267,7 @@ final readonly class SettingsPage
             return;
         }
 
-        $this->renderNotice(__('Purge queue is already empty.', WordPressCacheSettings::TEXT_DOMAIN), 'info');
+        $this->renderNotice(__('There are no pending purges.', WordPressCacheSettings::TEXT_DOMAIN), 'info');
     }
 
     public function render(): void
@@ -280,7 +282,6 @@ final readonly class SettingsPage
         $pathReadOnly = $this->settings->pathManagedByConstant();
         $generatedConfig = $this->config->generate();
         $diagnostics = $this->diagnostics->report($status, $generatedConfig);
-        $lastPurge = is_array($diagnostics['last_purge'] ?? null) ? $diagnostics['last_purge'] : null;
         $metrics = is_array($diagnostics['metrics'] ?? null) ? $diagnostics['metrics'] : [];
         $coverage = $this->coverage?->inspect($status) ?? [];
         $scanUsable = $status->exists && $status->directory && $status->error === null;
@@ -289,22 +290,19 @@ final readonly class SettingsPage
         $environment = $diagnostics['environment'];
         $queueCount = (int) $diagnostics['queue']['pending'];
         $tagStats = is_array($diagnostics['tag_index'] ?? null) ? $diagnostics['tag_index'] : [];
-        $remote = is_array($diagnostics['remote'] ?? null) ? $diagnostics['remote'] : [];
-        $cloudflare = is_array($remote['cloudflare'] ?? null) ? $remote['cloudflare'] : [];
-        $fullPurge = is_array($remote['full_purge'] ?? null) ? $remote['full_purge'] : [];
         $layers = is_array($diagnostics['layers'] ?? null) ? $diagnostics['layers'] : [];
         $showOnboarding = !$this->settings->onboardingCompleted() && !$this->settings->hasCustomizedOptions();
         $healthOk = $validation->isValid() && $status->available();
         $healthLabel = $healthOk
-            ? __('Cache-Verzeichnis bereit', WordPressCacheSettings::TEXT_DOMAIN)
-            : __('Cache braucht Aufmerksamkeit', WordPressCacheSettings::TEXT_DOMAIN);
+            ? __('Cache folder ready', WordPressCacheSettings::TEXT_DOMAIN)
+            : __('Cache needs attention', WordPressCacheSettings::TEXT_DOMAIN);
         $healthDescription = $healthOk
-            ? __('Nginx-Nutzung siehe Cache-Abdeckung', WordPressCacheSettings::TEXT_DOMAIN)
-            : __('Bitte Cache-Pfad und Nginx-Probe prüfen', WordPressCacheSettings::TEXT_DOMAIN);
+            ? __('Whether Nginx uses it is shown by the cache coverage', WordPressCacheSettings::TEXT_DOMAIN)
+            : __('Check the cache folder in the Nginx server section', WordPressCacheSettings::TEXT_DOMAIN);
         $localBackend = ($this->backendSettings?->string('purge_backend') ?? 'local_files') === 'local_files';
         if (!$localBackend) {
-            $healthLabel = __('Alternatives Purge-Backend konfiguriert', WordPressCacheSettings::TEXT_DOMAIN);
-            $healthDescription = __('Der lokale Cache-Pfad ist für dieses Backend nicht erforderlich. Serverzugriff wurde nicht geprüft.', WordPressCacheSettings::TEXT_DOMAIN);
+            $healthLabel = __('Cache is stored elsewhere', WordPressCacheSettings::TEXT_DOMAIN);
+            $healthDescription = __('This storage needs no local cache folder. The connection was not checked.', WordPressCacheSettings::TEXT_DOMAIN);
         }
         $option = static fn (string $name, string $default = ''): string => (string) (new OptionSource())->value($name, $default);
 
@@ -315,7 +313,7 @@ final readonly class SettingsPage
         if ($this->mode?->simple() && $this->simplePage !== null) {
             echo '<div class="wrap sympress-cache-admin sympress-simple-admin">';
             $this->renderStyles();
-            $this->simplePage->render($status, [...$diagnostics, 'coverage' => $coverage], $generatedConfig, $pluginData['version'], [__('Purge Cache', WordPressCacheSettings::TEXT_DOMAIN) => $this->purgeUrl(), __('Dry Run', WordPressCacheSettings::TEXT_DOMAIN) => $this->purgeActionUrl(true), __('Purge and prewarm', WordPressCacheSettings::TEXT_DOMAIN) => $this->purgeActionUrl(false, true), __('Flush Queue', WordPressCacheSettings::TEXT_DOMAIN) => $this->queueActionUrl()]);
+            $this->simplePage->render($status, [...$diagnostics, 'coverage' => $coverage], $generatedConfig, $pluginData['version'], [__('Purge cache', WordPressCacheSettings::TEXT_DOMAIN) => $this->purgeUrl(), __('Dry run (deletes nothing)', WordPressCacheSettings::TEXT_DOMAIN) => $this->purgeActionUrl(true), __('Purge and preload', WordPressCacheSettings::TEXT_DOMAIN) => $this->purgeActionUrl(false, true), __('Process pending purges', WordPressCacheSettings::TEXT_DOMAIN) => $this->queueActionUrl()]);
             echo '</div>';
             return;
         }
@@ -348,42 +346,29 @@ final readonly class SettingsPage
                     </div>
                     <div class="sympress-product-actions">
                         <?php if ($this->mode !== null) : ?>
-                            <a class="button button-secondary" href="<?php echo esc_url($this->mode->toggleUrl()); ?>"><?php echo esc_html__('Einfacher Modus', WordPressCacheSettings::TEXT_DOMAIN); ?></a>
+                            <a class="button button-secondary" href="<?php echo esc_url($this->mode->toggleUrl()); ?>"><?php echo esc_html__('Simple view', WordPressCacheSettings::TEXT_DOMAIN); ?></a>
                         <?php endif; ?>
-                        <button type="button" class="button button-secondary" data-sympress-export-settings>
-                            <?php echo esc_html__('Einstellungen exportieren', WordPressCacheSettings::TEXT_DOMAIN); ?>
-                        </button>
-                        <button type="button" class="button button-secondary" data-sympress-import-settings-trigger>
-                            <?php echo esc_html__('Einstellungen importieren', WordPressCacheSettings::TEXT_DOMAIN); ?>
-                        </button>
-                        <input type="file" accept="application/json" hidden data-sympress-import-settings />
-                        <?php submit_button(__('Änderungen speichern', WordPressCacheSettings::TEXT_DOMAIN), 'primary', 'submit', false); ?>
                     </div>
                 </header>
 
                 <hr class="wp-header-end" />
-                <?php settings_errors('sympress_nginx_cache'); ?>
+                <?php settings_errors(); ?>
 
                 <div class="sympress-cache-shell">
                     <nav class="sympress-cache-tabs" aria-label="<?php echo esc_attr__('Nginx Cache settings sections', WordPressCacheSettings::TEXT_DOMAIN); ?>">
-                        <?php $this->renderTabButton('dashboard', 'dashboard', __('Dashboard', WordPressCacheSettings::TEXT_DOMAIN), true); ?>
-                        <?php $this->renderTabButton('cache', 'admin-generic', __('Cache', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                        <?php $this->renderTabButton('dashboard', 'dashboard', __('Overview', WordPressCacheSettings::TEXT_DOMAIN), true); ?>
+                        <?php $this->renderTabButton('purge', 'trash', __('Automatic purge', WordPressCacheSettings::TEXT_DOMAIN)); ?>
                         <?php $this->renderTabButton('preload', 'update', __('Preload', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                        <?php $this->renderTabButton('advanced', 'shield', __('Advanced Rules', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                        <?php $this->renderTabButton('remote', 'cloud', __('CDN & Remote', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                        <?php $this->renderTabButton('layers', 'heart', __('Heartbeat & Layers', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                        <?php $this->renderTabButton('tools', 'admin-tools', __('Tools', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                        <a class="sympress-cache-help" href="<?php echo esc_url($this->pageUrl('#tools')); ?>">
-                            <span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
-                            <span><?php echo esc_html__('Hilfe & Dokumentation', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                            <span class="dashicons dashicons-external" aria-hidden="true"></span>
-                        </a>
+                        <?php $this->renderTabButton('cache', 'admin-generic', __('Nginx server', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                        <?php $this->renderTabButton('remote', 'cloud', __('Storage & CDN', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                        <?php $this->renderTabButton('advanced', 'admin-settings', __('Advanced', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                        <?php $this->renderTabButton('tools', 'admin-tools', __('Tools & diagnostics', WordPressCacheSettings::TEXT_DOMAIN)); ?>
                     </nav>
 
                     <main class="sympress-cache-content">
                         <section id="sympress-tab-dashboard" class="sympress-cache-panel is-active" data-sympress-panel="dashboard">
                             <?php if (!empty($diagnostics['worker']['warning'])) : ?>
-                                <p class="sympress-simple-warning" role="status"><?php echo esc_html__('Der Cache-Worker wurde seit mehr als fünf Minuten nicht gesehen. Prüfe den Worker oder den System-Cron.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                <p class="sympress-simple-warning" role="status"><?php echo esc_html__('Background tasks have not run for more than five minutes. Check the cache worker or the system cron job.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                             <?php endif; ?>
                             <?php if ($showOnboarding) : ?>
                                 <section class="sympress-welcome-panel" aria-label="<?php echo esc_attr__('Nginx Cache onboarding', WordPressCacheSettings::TEXT_DOMAIN); ?>">
@@ -391,11 +376,11 @@ final readonly class SettingsPage
                                         <span class="dashicons dashicons-controls-forward"></span>
                                     </div>
                                     <div>
-                                        <h2><?php echo esc_html__('Willkommen bei Nginx Cache!', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
-                                        <p><?php echo esc_html__('Beschleunige deine Website mit leistungsstarkem Nginx Caching. Folge dem Einrichtungsassistenten, um die besten Einstellungen für deine Seite zu übernehmen.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                        <h2><?php echo esc_html__('Welcome to Nginx Cache!', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                                        <p><?php echo esc_html__('The setup assistant applies the recommended settings in three steps.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                                     </div>
                                     <button type="button" class="button button-primary" data-sympress-onboarding-open>
-                                        <?php echo esc_html__('Erste Schritte', WordPressCacheSettings::TEXT_DOMAIN); ?>
+                                        <?php echo esc_html__('Get started', WordPressCacheSettings::TEXT_DOMAIN); ?>
                                     </button>
                                 </section>
                             <?php endif; ?>
@@ -403,176 +388,152 @@ final readonly class SettingsPage
                             <div class="sympress-cache-overview">
                                 <?php (new PageCoveragePanel())->render($coverage); ?>
                                 <div class="sympress-metrics-grid">
-                                    <?php $this->renderMetricCard(__('Cache-Dateien', WordPressCacheSettings::TEXT_DOMAIN), $scanUsable ? (string) $status->files . ($status->scanComplete ? '' : '+') : '—', $scanUsable ? __('Dateien', WordPressCacheSettings::TEXT_DOMAIN) : __('Nicht verfügbar', WordPressCacheSettings::TEXT_DOMAIN), 'neutral', 'media-default'); ?>
-                                    <?php $this->renderMetricCard(__('Cache-Größe', WordPressCacheSettings::TEXT_DOMAIN), $scanUsable ? $status->formattedSize() . ($status->scanComplete ? '' : '+') : '—', $scanUsable ? __('Belegter Speicher', WordPressCacheSettings::TEXT_DOMAIN) : __('Nicht verfügbar', WordPressCacheSettings::TEXT_DOMAIN), 'neutral', 'database'); ?>
-                                    <?php $this->renderMetricCard(__('Angefragt (Queue)', WordPressCacheSettings::TEXT_DOMAIN), (string) $queueCount, $queueCount > 0 ? __('Wartend', WordPressCacheSettings::TEXT_DOMAIN) : __('Leer', WordPressCacheSettings::TEXT_DOMAIN), $queueCount > 0 ? 'warning' : 'good', 'clock'); ?>
-                                    <?php $this->renderMetricCard(__('Tag-Index', WordPressCacheSettings::TEXT_DOMAIN), sprintf('%d', (int) ($tagStats['tags'] ?? 0)), sprintf(__('%d URLs', WordPressCacheSettings::TEXT_DOMAIN), (int) ($tagStats['urls'] ?? 0)), 'neutral', 'tag'); ?>
+                                    <?php $this->renderMetricCard(__('Cache files', WordPressCacheSettings::TEXT_DOMAIN), $scanUsable ? (string) $status->files . ($status->scanComplete ? '' : '+') : '—', $scanUsable ? __('Files', WordPressCacheSettings::TEXT_DOMAIN) : __('Not available', WordPressCacheSettings::TEXT_DOMAIN), 'neutral', 'media-default'); ?>
+                                    <?php $this->renderMetricCard(__('Cache size', WordPressCacheSettings::TEXT_DOMAIN), $scanUsable ? $status->formattedSize() . ($status->scanComplete ? '' : '+') : '—', $scanUsable ? __('Disk space used', WordPressCacheSettings::TEXT_DOMAIN) : __('Not available', WordPressCacheSettings::TEXT_DOMAIN), 'neutral', 'database'); ?>
+                                    <?php $this->renderMetricCard(__('Pending purges', WordPressCacheSettings::TEXT_DOMAIN), (string) $queueCount, $queueCount > 0 ? __('Waiting', WordPressCacheSettings::TEXT_DOMAIN) : __('None', WordPressCacheSettings::TEXT_DOMAIN), $queueCount > 0 ? 'warning' : 'good', 'clock'); ?>
+                                    <?php $this->renderMetricCard(__('Tag index', WordPressCacheSettings::TEXT_DOMAIN), sprintf('%d', (int) ($tagStats['tags'] ?? 0)), sprintf(__('%d URLs', WordPressCacheSettings::TEXT_DOMAIN), (int) ($tagStats['urls'] ?? 0)), 'neutral', 'tag'); ?>
                                 </div>
                             </div>
 
                             <div class="sympress-quick-actions">
                                 <a class="button button-primary" href="<?php echo esc_url($this->purgeUrl()); ?>">
                                     <span class="dashicons dashicons-trash" aria-hidden="true"></span>
-                                    <?php echo esc_html__('Purge Cache', WordPressCacheSettings::TEXT_DOMAIN); ?>
+                                    <?php echo esc_html__('Purge cache', WordPressCacheSettings::TEXT_DOMAIN); ?>
                                 </a>
                                 <a class="button button-secondary" href="<?php echo esc_url($this->purgeActionUrl(true)); ?>">
                                     <span class="dashicons dashicons-visibility" aria-hidden="true"></span>
-                                    <?php echo esc_html__('Dry Run', WordPressCacheSettings::TEXT_DOMAIN); ?>
+                                    <?php echo esc_html__('Dry run (deletes nothing)', WordPressCacheSettings::TEXT_DOMAIN); ?>
                                 </a>
                                 <a class="button button-secondary" href="<?php echo esc_url($this->purgeActionUrl(false, true)); ?>">
                                     <span class="dashicons dashicons-controls-repeat" aria-hidden="true"></span>
-                                    <?php echo esc_html__('Purge and prewarm', WordPressCacheSettings::TEXT_DOMAIN); ?>
+                                    <?php echo esc_html__('Purge and preload', WordPressCacheSettings::TEXT_DOMAIN); ?>
                                 </a>
                                 <a class="button button-secondary" href="<?php echo esc_url($this->queueActionUrl()); ?>">
                                     <span class="dashicons dashicons-list-view" aria-hidden="true"></span>
-                                    <?php echo esc_html__('Flush Queue', WordPressCacheSettings::TEXT_DOMAIN); ?>
+                                    <?php echo esc_html__('Process pending purges', WordPressCacheSettings::TEXT_DOMAIN); ?>
                                 </a>
                             </div>
 
-                            <div class="sympress-dashboard-grid">
-                                <div class="sympress-card sympress-dashboard-settings">
-                                    <h3><?php echo esc_html__('Cache-Einstellungen', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                            <?php (new OverviewPanel())->render($this->setupSummary(), $this->history?->history() ?? []); ?>
+                        </section>
 
-                                    <label class="sympress-setting-row">
-                                        <span><?php echo esc_html__('Cache-Pfad', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <span>
-                                            <input
-                                                id="<?php echo esc_attr(WordPressCacheSettings::OPTION_PATH); ?>_dashboard"
-                                                name="<?php echo esc_attr(WordPressCacheSettings::OPTION_PATH); ?>"
-                                                type="text"
-                                                class="regular-text code sympress-input"
-                                                value="<?php echo esc_attr($path); ?>"
-                                                placeholder="<?php echo esc_attr($this->settings->defaultPath()); ?>"
-                                                <?php echo $pathReadOnly ? 'readonly="readonly"' : ''; ?>
-                                            <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_PATH); ?>/>
-                                            <small><?php echo esc_html__('Verzeichnis, in dem die Cache-Dateien gespeichert werden.', WordPressCacheSettings::TEXT_DOMAIN); ?></small>
-                                        </span>
-                                    </label>
-
-                                    <label class="sympress-setting-row">
-                                        <span><?php echo esc_html__('Cache-Profil', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <span>
-                                            <select name="<?php echo esc_attr(WordPressCacheSettings::OPTION_PROFILE); ?>" class="sympress-input" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_PROFILE); ?>>
-                                                <?php foreach (CacheProfile::cases() as $profile) : ?>
-                                                    <option value="<?php echo esc_attr($profile->value); ?>" <?php selected($this->settings->profile()->value, $profile->value); ?>>
-                                                        <?php echo esc_html($this->profileLabel($profile)); ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                            <small><?php echo esc_html__('Voreingestellte Optimierungen für allgemeine Websites.', WordPressCacheSettings::TEXT_DOMAIN); ?></small>
-                                        </span>
-                                    </label>
-
-                                    <?php $this->renderDashboardSwitch(WordPressCacheSettings::OPTION_AUTO_PURGE, $this->settings->autoPurgeEnabled(), __('Automatisches Purge', WordPressCacheSettings::TEXT_DOMAIN), __('Interessierte Inhalte automatisch entfernen, wenn sich Inhalte ändern.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderDashboardSwitch(WordPressCacheSettings::OPTION_SELECTIVE_PURGE, $this->settings->selectivePurgeEnabled(), __('Selektives Purge', WordPressCacheSettings::TEXT_DOMAIN), __('Nur betroffene URLs über Surrogate-Tags oder Regeln löschen.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-
-                                    <label class="sympress-setting-row">
-                                        <span><?php echo esc_html__('Queue Debounce', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <span>
-                                            <input name="<?php echo esc_attr(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS); ?>" type="number" min="0" max="300" class="small-text sympress-number" value="<?php echo esc_attr((string) $this->settings->debounceSeconds()); ?>"  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS); ?>/>
-                                            <small><?php echo esc_html__('Minimaler Abstand zwischen mehreren Purge-Anfragen.', WordPressCacheSettings::TEXT_DOMAIN); ?></small>
-                                        </span>
-                                    </label>
-
-                                    <div class="sympress-setting-row">
-                                        <span><?php echo esc_html__('Preload', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <span>
-                                            <?php
-                                            echo esc_html(
-                                                sprintf(
-                                                    __('%1$s · %2$d Ziel-URLs · Sitemap %3$s', WordPressCacheSettings::TEXT_DOMAIN),
-                                                    $this->settings->prewarmEnabled() ? __('Aktiv', WordPressCacheSettings::TEXT_DOMAIN) : __('Inaktiv', WordPressCacheSettings::TEXT_DOMAIN),
-                                                    count($this->settings->prewarmUrls()),
-                                                    ($this->backendSettings?->integer('prewarm_sitemap') ?? 0) !== 0 ? __('an', WordPressCacheSettings::TEXT_DOMAIN) : __('aus', WordPressCacheSettings::TEXT_DOMAIN),
-                                                ),
-                                            );
-                                            ?>
-                                            <button type="button" class="button button-secondary" data-sympress-tab-jump="preload"><?php echo esc_html__('Preload konfigurieren', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
-                                        </span>
-                                    </div>
-
-                                    <?php $this->renderDashboardSwitch(WordPressCacheSettings::OPTION_REST_ENABLED, $this->settings->restEnabled(), __('REST API', WordPressCacheSettings::TEXT_DOMAIN), __('Öffentliche REST-API für Purge und Cache-Statistiken aktivieren.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderDashboardSwitch(WordPressCacheSettings::OPTION_TAG_INDEX_ENABLED, $this->settings->tagIndexEnabled(), __('Surrogate-Tags', WordPressCacheSettings::TEXT_DOMAIN), __('Surrogate-Tags in Antworten anhängen und verarbeiten.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderDashboardSwitch(WordPressCacheSettings::OPTION_DEBUG_HEADERS_ENABLED, $this->settings->debugHeadersEnabled(), __('Debug-Headers', WordPressCacheSettings::TEXT_DOMAIN), __('Nginx-Cache-Debug-Header senden.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderDashboardSwitch(WordPressCacheSettings::OPTION_LAYER_SYNC_ENABLED, $this->settings->layerSyncEnabled(), __('Layer Sync', WordPressCacheSettings::TEXT_DOMAIN), __('Cache-Layer zwischen Disk, Memory und optionalem Remote synchronisieren.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                        <section id="sympress-tab-purge" class="sympress-cache-panel" data-sympress-panel="purge">
+                            <div class="sympress-section-heading">
+                                <div>
+                                    <h2><?php echo esc_html__('Automatic purge', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                                    <p><?php echo esc_html__('When you change content, the plugin removes the affected pages from the cache so visitors see the new version.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                                 </div>
-
-                                <div class="sympress-side-stack">
-                                    <div class="sympress-card">
-                                        <h3><?php echo esc_html__('Remote Purge Endpoints', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                                        <p><?php echo esc_html__('Externe Dienste informieren, wenn Inhalte gelöscht werden.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-                                        <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS); ?>" rows="4" class="large-text code sympress-textarea" placeholder="https://api.example.com/purge" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS)); ?></textarea>
-                                        <small><?php echo esc_html__('Eine URL pro Zeile.', WordPressCacheSettings::TEXT_DOMAIN); ?></small>
-                                    </div>
-
-                                    <div class="sympress-card">
-                                        <div class="sympress-card__heading">
-                                            <div>
-                                                <h3><?php echo esc_html__('Generierte Nginx-Konfiguration', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                                                <p><?php echo esc_html__('Wird automatisch aktualisiert, wenn du Einstellungen speicherst.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-                                            </div>
-                                        </div>
-                                        <textarea class="large-text code sympress-config-output is-compact" rows="9" readonly="readonly"><?php echo esc_textarea($generatedConfig); ?></textarea>
-                                        <div class="sympress-config-actions">
-                                            <button type="button" class="button button-secondary" data-sympress-copy-config><?php echo esc_html__('Vorschau kopieren', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
-                                            <button type="button" class="button button-secondary" data-sympress-tab-jump="tools"><?php echo esc_html__('In Tools öffnen', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
-                                        </div>
-                                    </div>
-
-                                    <div class="sympress-card">
-                                        <h3><?php echo esc_html__('Letzte Purge-Historie', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                                        <table class="sympress-history-table">
-                                            <thead>
-                                                <tr>
-                                                    <th><?php echo esc_html__('Zeit', WordPressCacheSettings::TEXT_DOMAIN); ?></th>
-                                                    <th><?php echo esc_html__('Typ', WordPressCacheSettings::TEXT_DOMAIN); ?></th>
-                                                    <th><?php echo esc_html__('Ergebnis', WordPressCacheSettings::TEXT_DOMAIN); ?></th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <?php if (is_array($lastPurge)) : ?>
-                                                    <tr>
-                                                        <td><?php echo esc_html($this->date((int) ($lastPurge['created_at'] ?? 0))); ?></td>
-                                                        <td><?php echo esc_html((string) ($lastPurge['mode'] ?? '')); ?></td>
-                                                        <td><?php echo esc_html((bool) ($lastPurge['successful'] ?? false) ? __('Erfolgreich', WordPressCacheSettings::TEXT_DOMAIN) : __('Fehlgeschlagen', WordPressCacheSettings::TEXT_DOMAIN)); ?></td>
-                                                    </tr>
-                                                <?php else : ?>
-                                                    <tr>
-                                                        <td colspan="3"><?php echo esc_html__('Noch kein Purge aufgezeichnet.', WordPressCacheSettings::TEXT_DOMAIN); ?></td>
-                                                    </tr>
-                                                <?php endif; ?>
-                                            </tbody>
-                                        </table>
-                                    </div>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <div class="sympress-toggle-stack">
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_AUTO_PURGE, $this->settings->autoPurgeEnabled(), __('Automatic purge', WordPressCacheSettings::TEXT_DOMAIN), __('Purge when content, comments, menus, categories, users or the theme change.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_SELECTIVE_PURGE, $this->settings->selectivePurgeEnabled(), __('Purge only affected pages', WordPressCacheSettings::TEXT_DOMAIN), __('Off: every change clears the whole cache.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_QUEUE_ENABLED, $this->settings->queueEnabled(), __('Collect changes', WordPressCacheSettings::TEXT_DOMAIN), __('Collects several changes and purges once in the background. Off: every change purges at once.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
                                 </div>
+                                <label class="sympress-field sympress-field--inline">
+                                    <span>
+                                        <span class="sympress-field__label"><?php echo esc_html__('Collect for (seconds)', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__description"><?php echo esc_html__('How long changes are collected before the cache is purged.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                    </span>
+                                    <input
+                                        id="<?php echo esc_attr(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS); ?>"
+                                        name="<?php echo esc_attr(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS); ?>"
+                                        type="number"
+                                        min="0"
+                                        max="300"
+                                        class="small-text sympress-number"
+                                        value="<?php echo esc_attr((string) $this->settings->debounceSeconds()); ?>"
+                                    <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS); ?>/>
+                                </label>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <?php $this->compatibility?->renderRules(); ?>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Additional pages to purge', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <?php $this->compatibility?->renderPurgeUrls(); ?>
+                                    <label class="sympress-field">
+                                        <span class="sympress-field__label"><?php echo esc_html__('Archive pages to purge', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <input name="<?php echo esc_attr(WordPressCacheSettings::OPTION_ARCHIVE_PAGE_LIMIT); ?>" type="number" min="1" max="50" class="small-text sympress-number" value="<?php echo esc_attr((string) $this->settings->archivePageLimit()); ?>"  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_ARCHIVE_PAGE_LIMIT); ?>/>
+                                        <span class="sympress-field__description"><?php echo esc_html__('How many pages of a paginated archive are purged after a change.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                    </label>
+                                <div class="sympress-toggle-stack">
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_PURGE_FEEDS, $this->settings->purgeFeedsEnabled(), __('Purge feeds', WordPressCacheSettings::TEXT_DOMAIN), __('Also purge the feeds of affected archives.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_PURGE_AMP, $this->settings->purgeAmpEnabled(), __('Purge AMP pages', WordPressCacheSettings::TEXT_DOMAIN), __('Also purge the AMP version of a changed page.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                </div>
+                                    <label class="sympress-field">
+                                        <span class="sympress-field__label"><?php echo esc_html__('Feed addresses', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_FEED_VARIANTS); ?>" rows="5" class="large-text code sympress-textarea" placeholder="feed/" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_FEED_VARIANTS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_FEED_VARIANTS, "feed/\nfeed/atom/\nfeed/rdf/")); ?></textarea>
+                                        <span class="sympress-field__description"><?php echo esc_html__('One path per line, for example feed/.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                    </label>
+                            </div>
+                        </section>
+
+                        <section id="sympress-tab-preload" class="sympress-cache-panel" data-sympress-panel="preload">
+                            <div class="sympress-section-heading">
+                                <div>
+                                    <h2><?php echo esc_html__('Preload', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                                    <p><?php echo esc_html__('After a purge, the plugin opens the most important pages itself, so they are fast for the first visitor too.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                </div>
+                                <a class="button button-secondary" href="<?php echo esc_url($this->purgeActionUrl(false, true)); ?>">
+                                    <?php echo esc_html__('Purge and preload now', WordPressCacheSettings::TEXT_DOMAIN); ?>
+                                </a>
+                            </div>
+
+                            <div class="sympress-card sympress-form-card">
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_PREWARM_ENABLED, $this->settings->prewarmEnabled(), __('Preload pages after a purge', WordPressCacheSettings::TEXT_DOMAIN), __('All settings in this section only work while this is on.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                <label class="sympress-field">
+                                    <span class="sympress-field__label"><?php echo esc_html__('Pages to preload', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                    <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_PREWARM_URLS); ?>" rows="8" class="large-text code sympress-textarea" placeholder="<?php echo esc_attr(home_url('/important-page/')); ?>" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_PREWARM_URLS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_PREWARM_URLS)); ?></textarea>
+                                    <span class="sympress-field__description"><?php echo esc_html(sprintf(__('One address of this site per line. The homepage is always included. Limit: %d pages, including those from the sitemap.', WordPressCacheSettings::TEXT_DOMAIN), $this->settings->maxPrewarmUrls())); ?></span>
+                                </label>
+                                <?php $this->compatibility?->renderPrewarmSitemap(); ?>
+                                <fieldset>
+                                    <legend><h3><?php echo esc_html__('Retention of preloaded pages', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
+                                    <div class="sympress-radio-stack" role="radiogroup" aria-label="<?php echo esc_attr__('Retention of preloaded pages', WordPressCacheSettings::TEXT_DOMAIN); ?>">
+                                        <?php foreach ([CachePolicy::KEEP_WARM => [__('Keep preloaded pages in the cache (default)', WordPressCacheSettings::TEXT_DOMAIN), sprintf(__('A background task requests the preloaded pages again every %d seconds, before they are removed. Needs preload to be on and a cron job that runs every minute.', WordPressCacheSettings::TEXT_DOMAIN), CachePolicy::keepWarmInterval())], CachePolicy::EVICT_INACTIVE => [__('Remove when not visited', WordPressCacheSettings::TEXT_DOMAIN), __('Nginx also removes preloaded pages that nobody visits. Useful for large sites with many rarely visited pages or little disk space.', WordPressCacheSettings::TEXT_DOMAIN)]] as $mode => [$label, $description]) : ?>
+                                            <label class="sympress-radio-row">
+                                                <input type="radio" name="<?php echo esc_attr(CachePolicy::RETENTION_OPTION); ?>" value="<?php echo esc_attr($mode); ?>" <?php checked(CachePolicy::retention(), $mode); ?>  <?php FieldOwnership::attributes(CachePolicy::RETENTION_OPTION); ?>/>
+                                                <span>
+                                                    <strong><?php echo esc_html($label); ?></strong>
+                                                    <small><?php echo esc_html($description); ?></small>
+                                                </span>
+                                            </label>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <p><?php echo esc_html__('The time limit is set under Nginx server, Limits.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                </fieldset>
                             </div>
                         </section>
 
                         <section id="sympress-tab-cache" class="sympress-cache-panel" data-sympress-panel="cache">
                             <div class="sympress-section-heading">
                                 <div>
-                                    <h2><?php echo esc_html__('Cache', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
-                                    <p><?php echo esc_html__('Configure the cache zone, generated Nginx profile and WordPress-triggered invalidation behavior.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                    <h2><?php echo esc_html__('Nginx server', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                                    <p><?php echo esc_html__('Where and how long the web server stores pages.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                                 </div>
                             </div>
-                            <div class="sympress-card sympress-form-card">
-                                <h3><?php echo esc_html__('Nginx-Cache-Grenzen', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                                <p><?php echo esc_html__('Diese Werte gelten nach Übernahme der generierten HTTP-/FastCGI-Konfiguration und geprüftem Nginx-Neuladen. Alle Profile haben dieselben Standardwerte. Gültigkeit nur bei zuverlässigem automatischem Purge erhöhen; Cache-Header der Anwendung können sie überschreiben.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-                                <p><?php echo esc_html__('Gültigkeit bestimmt, wie lange eine Antwort frisch ist; danach liefert Nginx sie einmal veraltet aus und aktualisiert sie im Hintergrund. Die Inaktivitätsfrist entfernt Einträge, die so lange nicht abgerufen wurden – im Warmhalte-Modus (Tab „Preload“) gilt sie für alle Seiten außer den Prewarm-Zielen. Unabhängig davon verdrängt Nginx bei Erreichen des maximalen Plattenspeichers die am längsten nicht genutzten Einträge. Manuelle und – falls aktiviert – automatische Purges bei Inhaltsänderungen entfernen Einträge in jedem Modus sofort.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-                                <div class="sympress-two-column">
-                                <?php foreach (['valid_seconds' => __('Gültigkeit (Sekunden)', WordPressCacheSettings::TEXT_DOMAIN), 'inactive_seconds' => __('Entfernen bei Inaktivität (Sekunden)', WordPressCacheSettings::TEXT_DOMAIN), 'max_size_mb' => __('Maximaler Plattenspeicher (MiB)', WordPressCacheSettings::TEXT_DOMAIN), 'keys_zone_mb' => __('Speicher für Cache-Schlüssel (MiB)', WordPressCacheSettings::TEXT_DOMAIN)] as $name => $label) : ?>
-                                    <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html($label); ?></span>
-                                        <input type="number" class="small-text sympress-input" name="<?php echo esc_attr('sympress_nginx_cache_' . $name); ?>" value="<?php echo esc_attr((string) CachePolicy::values()[$name]); ?>" min="<?php echo esc_attr((string) CachePolicy::LIMITS[$name]['min']); ?>" max="<?php echo esc_attr((string) CachePolicy::LIMITS[$name]['max']); ?>" <?php disabled(defined('SYMPRESS_NGINX_CACHE_' . strtoupper($name))); ?>  <?php FieldOwnership::attributes('sympress_nginx_cache_' . $name); ?>/>
-                                        <small><?php echo esc_html(sprintf(__('Standard: %d. Konfigurierte Konstanten haben Vorrang.', WordPressCacheSettings::TEXT_DOMAIN), CachePolicy::LIMITS[$name]['default'])); ?></small>
-                                    </label>
-                                <?php endforeach; ?>
-                                </div>
+                            <div class="sympress-alert is-info">
+                                <strong><?php echo esc_html__('These settings need a server update', WordPressCacheSettings::TEXT_DOMAIN); ?></strong>
+                                <span><?php echo esc_html__('Saving only changes the generated config at the end of this section. It takes effect after your host or administrator installs it on the server, tests it and reloads Nginx.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                             </div>
+                            <?php if ($validation->warnings !== []) : ?>
+                                <div class="sympress-alert is-warning">
+                                    <strong><?php echo esc_html__('Warnings', WordPressCacheSettings::TEXT_DOMAIN); ?></strong>
+                                    <span><?php echo esc_html(implode(' ', $validation->warnings)); ?></span>
+                                </div>
+                            <?php endif; ?>
 
+                            <?php if ($configMissing !== []) : ?>
+                                <div class="sympress-alert is-warning">
+                                    <strong><?php echo esc_html__('Incomplete config', WordPressCacheSettings::TEXT_DOMAIN); ?></strong>
+                                    <span><?php echo esc_html(sprintf(__('Missing directives: %s', WordPressCacheSettings::TEXT_DOMAIN), implode(', ', $configMissing))); ?></span>
+                                </div>
+                            <?php endif; ?>
                             <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Cache folder and profile', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
                                 <label class="sympress-field">
-                                    <span class="sympress-field__label"><?php echo esc_html__('Cache zone path', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                    <span class="sympress-field__label"><?php echo esc_html__('Cache folder', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                     <input
                                         id="<?php echo esc_attr(WordPressCacheSettings::OPTION_PATH); ?>"
                                         name="<?php echo esc_attr(WordPressCacheSettings::OPTION_PATH); ?>"
@@ -586,186 +547,104 @@ final readonly class SettingsPage
                                         <?php
                                         echo esc_html(
                                             sprintf(
-                                                __('Source: %s. The path must be writable by PHP and should point at the Nginx cache zone.', WordPressCacheSettings::TEXT_DOMAIN),
+                                                __('Must be the folder used in the Nginx config, and PHP must be able to write to it. Source of the value: %s.', WordPressCacheSettings::TEXT_DOMAIN),
                                                 $this->settings->pathSource(),
                                             ),
                                         );
                                         ?>
                                     </span>
                                 </label>
-
                                 <div class="sympress-profile-grid" role="radiogroup" aria-label="<?php echo esc_attr__('Cache profile', WordPressCacheSettings::TEXT_DOMAIN); ?>">
                                     <?php foreach (CacheProfile::cases() as $profile) : ?>
                                         <?php $this->renderProfileOption($profile, $this->settings->profile() === $profile); ?>
                                     <?php endforeach; ?>
                                 </div>
-
-                                <div class="sympress-toggle-stack">
-                                    <?php $this->compatibility?->render(); ?>
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_AUTO_PURGE, $this->settings->autoPurgeEnabled(), __('Automatic purge', WordPressCacheSettings::TEXT_DOMAIN), __('Purge once per request when content, comments, menus, terms, users or theme state changes.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_SELECTIVE_PURGE, $this->settings->selectivePurgeEnabled(), __('Selective purge', WordPressCacheSettings::TEXT_DOMAIN), __('Purge changed URLs when they can be mapped to cache files, falling back to full purges when needed.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_QUEUE_ENABLED, $this->settings->queueEnabled(), __('Queue and debounce', WordPressCacheSettings::TEXT_DOMAIN), __('Collect automatic purge requests and process them once after the debounce window.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                </div>
-
-                                <label class="sympress-field sympress-field--inline">
-                                    <span>
-                                        <span class="sympress-field__label"><?php echo esc_html__('Debounce seconds', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <span class="sympress-field__description"><?php echo esc_html__('How long automatic purge requests are collected before a queue run.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                    </span>
-                                    <input
-                                        id="<?php echo esc_attr(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS); ?>"
-                                        name="<?php echo esc_attr(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS); ?>"
-                                        type="number"
-                                        min="0"
-                                        max="300"
-                                        class="small-text sympress-number"
-                                        value="<?php echo esc_attr((string) $this->settings->debounceSeconds()); ?>"
-                                    <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_DEBOUNCE_SECONDS); ?>/>
-                                </label>
                             </div>
-                        </section>
-
-                        <section id="sympress-tab-preload" class="sympress-cache-panel" data-sympress-panel="preload">
-                            <div class="sympress-section-heading">
-                                <div>
-                                    <h2><?php echo esc_html__('Preload', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
-                                    <p><?php echo esc_html__('All preload settings live here. Preload and prewarm mean the same thing: after a purge the plugin requests the target URLs so Nginx stores fresh cache files before the first visitor arrives.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-                                </div>
-                                <a class="button button-secondary" href="<?php echo esc_url($this->purgeActionUrl(false, true)); ?>">
-                                    <?php echo esc_html__('Purge and prewarm now', WordPressCacheSettings::TEXT_DOMAIN); ?>
-                                </a>
-                            </div>
-
                             <div class="sympress-card sympress-form-card">
-                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_PREWARM_ENABLED, $this->settings->prewarmEnabled(), __('Enable prewarm', WordPressCacheSettings::TEXT_DOMAIN), __('Master switch: warm the targets below after successful purges. Fixed URLs, sitemap discovery and keep-warm only take effect while it is on.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                <label class="sympress-field">
-                                    <span class="sympress-field__label"><?php echo esc_html__('Fixed prewarm URLs', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                    <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_PREWARM_URLS); ?>" rows="8" class="large-text code sympress-textarea" placeholder="<?php echo esc_attr(home_url('/important-page/')); ?>" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_PREWARM_URLS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_PREWARM_URLS)); ?></textarea>
-                                    <span class="sympress-field__description"><?php echo esc_html(sprintf(__('One same-origin URL per line. The homepage is always included. Limit: %d URLs, shared with sitemap discovery.', WordPressCacheSettings::TEXT_DOMAIN), $this->settings->maxPrewarmUrls())); ?></span>
-                                </label>
-                                <?php $this->compatibility?->renderPrewarmSitemap(); ?>
-                                <fieldset>
-                                    <legend><h3><?php echo esc_html__('Aufbewahrung vorgewärmter Seiten', WordPressCacheSettings::TEXT_DOMAIN); ?></h3></legend>
-                                    <div class="sympress-radio-stack" role="radiogroup" aria-label="<?php echo esc_attr__('Aufbewahrung vorgewärmter Seiten', WordPressCacheSettings::TEXT_DOMAIN); ?>">
-                                        <?php foreach ([CachePolicy::KEEP_WARM => [__('Vorgewärmte Seiten warm halten (Standard)', WordPressCacheSettings::TEXT_DOMAIN), sprintf(__('Ein begrenzter Hintergrundjob ruft die Prewarm-Ziele alle %d Sekunden erneut ab, bevor die Inaktivitätsfrist abläuft. Erfordert aktiviertes Prewarm und einen minütlichen Cron-Runner; Fehler erscheinen in der Diagnose.', WordPressCacheSettings::TEXT_DOMAIN), CachePolicy::keepWarmInterval())], CachePolicy::EVICT_INACTIVE => [__('Nach Inaktivität entfernen', WordPressCacheSettings::TEXT_DOMAIN), __('Kein Hintergrund-Refresh: Nginx entfernt auch vorgewärmte Seiten, die während der Inaktivitätsfrist nicht abgerufen wurden. Sinnvoll für große Sites mit vielen selten besuchten URLs oder knappem Speicher.', WordPressCacheSettings::TEXT_DOMAIN)]] as $mode => [$label, $description]) : ?>
-                                            <label class="sympress-radio-row">
-                                                <input type="radio" name="<?php echo esc_attr(CachePolicy::RETENTION_OPTION); ?>" value="<?php echo esc_attr($mode); ?>" <?php checked(CachePolicy::retention(), $mode); ?>  <?php FieldOwnership::attributes(CachePolicy::RETENTION_OPTION); ?>/>
-                                                <span>
-                                                    <strong><?php echo esc_html($label); ?></strong>
-                                                    <small><?php echo esc_html($description); ?></small>
-                                                </span>
-                                            </label>
-                                        <?php endforeach; ?>
-                                    </div>
-                                    <p><?php echo esc_html__('Die Inaktivitätsfrist wird im Tab „Cache“ unter Nginx-Cache-Grenzen festgelegt.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
-                                </fieldset>
-                            </div>
-                        </section>
-
-                        <section id="sympress-tab-advanced" class="sympress-cache-panel" data-sympress-panel="advanced">
-                            <?php $this->permissions?->render(); ?>
-                            <div class="sympress-section-heading">
-                                <div>
-                                    <h2><?php echo esc_html__('Advanced Rules', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
-                                    <p><?php echo esc_html__('Fine-tune generated Nginx bypass maps for sensitive URLs, cookies, user agents and query strings.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                <h3><?php echo esc_html__('Limits', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <p><?php echo esc_html__('All profiles use the same defaults. Raise the validity only when automatic purge works reliably. Cache headers sent by the site can override these values.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                <p><?php echo esc_html__('After the validity ends, Nginx still delivers the old page once and renews it in the background. When the disk space limit is reached, Nginx removes the pages that were not visited for the longest time.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                <div class="sympress-two-column">
+                                <?php foreach (['valid_seconds' => __('Validity (seconds)', WordPressCacheSettings::TEXT_DOMAIN), 'inactive_seconds' => __('Remove when not visited for (seconds)', WordPressCacheSettings::TEXT_DOMAIN), 'max_size_mb' => __('Maximum disk space (MiB)', WordPressCacheSettings::TEXT_DOMAIN), 'keys_zone_mb' => __('Memory for cache keys (MiB)', WordPressCacheSettings::TEXT_DOMAIN)] as $name => $label) : ?>
+                                    <label class="sympress-field">
+                                        <span class="sympress-field__label"><?php echo esc_html($label); ?></span>
+                                        <input type="number" class="small-text sympress-input" name="<?php echo esc_attr('sympress_nginx_cache_' . $name); ?>" value="<?php echo esc_attr((string) CachePolicy::values()[$name]); ?>" min="<?php echo esc_attr((string) CachePolicy::LIMITS[$name]['min']); ?>" max="<?php echo esc_attr((string) CachePolicy::LIMITS[$name]['max']); ?>" <?php disabled(defined('SYMPRESS_NGINX_CACHE_' . strtoupper($name))); ?>  <?php FieldOwnership::attributes('sympress_nginx_cache_' . $name); ?>/>
+                                        <small><?php echo esc_html(sprintf(__('Default: %d.', WordPressCacheSettings::TEXT_DOMAIN), CachePolicy::LIMITS[$name]['default'])); ?></small>
+                                    </label>
+                                <?php endforeach; ?>
                                 </div>
                             </div>
-
                             <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Exceptions from the cache', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <p><?php echo esc_html__('Most sites need no entries here. Login and admin pages are always excluded, cart, checkout and member areas with the profiles Safe and Commerce.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                                 <div class="sympress-rule-grid">
                                     <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Never cache URI patterns', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__label"><?php echo esc_html__('Never cache these addresses', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                         <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_BYPASS_URIS); ?>" rows="7" class="large-text code sympress-textarea" placeholder="^/private/" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_BYPASS_URIS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_BYPASS_URIS)); ?></textarea>
-                                        <span class="sympress-field__description"><?php echo esc_html__('Regex snippets matched against $request_uri, one per line.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__description"><?php echo esc_html__('One regular expression per line, compared with the path.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                     </label>
                                     <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Never cache cookies', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__label"><?php echo esc_html__('Never cache with these cookies', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                         <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_BYPASS_COOKIES); ?>" rows="7" class="large-text code sympress-textarea" placeholder="customer_segment" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_BYPASS_COOKIES); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_BYPASS_COOKIES)); ?></textarea>
-                                        <span class="sympress-field__description"><?php echo esc_html__('Cookie name or regex snippets matched against the Cookie header.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__description"><?php echo esc_html__('One cookie name or regular expression per line.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                     </label>
                                     <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Never cache user agents', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__label"><?php echo esc_html__('Never cache for these browsers or bots', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                         <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_BYPASS_USER_AGENTS); ?>" rows="7" class="large-text code sympress-textarea" placeholder="SpecialBot" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_BYPASS_USER_AGENTS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_BYPASS_USER_AGENTS)); ?></textarea>
-                                        <span class="sympress-field__description"><?php echo esc_html__('Regex snippets matched against $http_user_agent.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__description"><?php echo esc_html__('One regular expression per line, compared with the user agent.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                     </label>
                                     <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Cache query strings', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__label"><?php echo esc_html__('Cache despite these URL parameters', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                         <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_QUERY_ALLOWLIST); ?>" rows="7" class="large-text code sympress-textarea" placeholder="^utm_source=organic$" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_QUERY_ALLOWLIST); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_QUERY_ALLOWLIST)); ?></textarea>
-                                        <span class="sympress-field__description"><?php echo esc_html__('Query regex snippets allowed to stay cacheable. Empty query is always allowed.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                    </label>
-                                </div>
-
-                                <div class="sympress-toggle-stack">
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_PURGE_FEEDS, $this->settings->purgeFeedsEnabled(), __('Feed purge variants', WordPressCacheSettings::TEXT_DOMAIN), __('Purge feed URLs for affected archives and listing pages.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_PURGE_AMP, $this->settings->purgeAmpEnabled(), __('AMP companions', WordPressCacheSettings::TEXT_DOMAIN), __('Purge AMP companion URLs for changed singular content.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_TAG_INDEX_ENABLED, $this->settings->tagIndexEnabled(), __('Surrogate tag index', WordPressCacheSettings::TEXT_DOMAIN), __('Maintain a URL index for tags such as post, term, author, post type and site.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_DEBUG_HEADERS_ENABLED, $this->settings->debugHeadersEnabled(), __('Debug headers', WordPressCacheSettings::TEXT_DOMAIN), __('Emit Surrogate-Key and X-SymPress-Cache-Tags headers for debugging or external purge workers.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_REST_ENABLED, $this->settings->restEnabled(), __('REST API', WordPressCacheSettings::TEXT_DOMAIN), __('Enable secured purge, status, config, probe and queue endpoints for administrators.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                </div>
-
-                                <div class="sympress-rule-grid">
-                                    <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Archive page limit', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <input name="<?php echo esc_attr(WordPressCacheSettings::OPTION_ARCHIVE_PAGE_LIMIT); ?>" type="number" min="1" max="50" class="small-text sympress-number" value="<?php echo esc_attr((string) $this->settings->archivePageLimit()); ?>"  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_ARCHIVE_PAGE_LIMIT); ?>/>
-                                        <span class="sympress-field__description"><?php echo esc_html__('Paginated archive pages included per affected archive.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                    </label>
-                                    <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Feed variants', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_FEED_VARIANTS); ?>" rows="5" class="large-text code sympress-textarea" placeholder="feed/" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_FEED_VARIANTS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_FEED_VARIANTS, "feed/\nfeed/atom/\nfeed/rdf/")); ?></textarea>
-                                        <span class="sympress-field__description"><?php echo esc_html__('One relative feed path per line.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__description"><?php echo esc_html__('One regular expression per line. Pages without parameters are always cached.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                     </label>
                                 </div>
                             </div>
+                            <div class="sympress-card">
+                                <div class="sympress-card__heading">
+                                    <h3><?php echo esc_html__('Generated Nginx config', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                    <button type="button" class="button button-secondary" data-sympress-copy-config>
+                                        <?php echo esc_html__('Copy config', WordPressCacheSettings::TEXT_DOMAIN); ?>
+                                    </button>
+                                </div>
+                                <textarea class="large-text code sympress-config-output" rows="24" readonly="readonly" data-sympress-config-output aria-label="<?php echo esc_attr__('Generated Nginx config', WordPressCacheSettings::TEXT_DOMAIN); ?>"><?php echo esc_textarea($generatedConfig); ?></textarea>
+                            </div>
+                                <?php $this->compatibility?->renderMultisiteMap(); ?>
                         </section>
 
                         <section id="sympress-tab-remote" class="sympress-cache-panel" data-sympress-panel="remote">
                             <div class="sympress-section-heading">
                                 <div>
-                                    <h2><?php echo esc_html__('CDN & Remote', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
-                                    <p><?php echo esc_html__('Coordinate Nginx with CDN, sidecar or edge purge services after successful local invalidation.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                    <h2><?php echo esc_html__('Storage & CDN', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                                    <p><?php echo esc_html__('Where the cache is stored and which other services are cleared together with it. Most sites can keep the defaults.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                                 </div>
                             </div>
-
-                            <div class="sympress-card sympress-form-card">
-                                <div class="sympress-toggle-stack">
-                                    <?php $this->renderSwitch(WordPressCacheSettings::OPTION_CLOUDFLARE_ENABLED, $this->settings->cloudflareEnabled(), __('Cloudflare cache tags', WordPressCacheSettings::TEXT_DOMAIN), __('Emit Cache-Tag headers and enqueue Cloudflare tag purges after successful local purges.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                </div>
-
-                                <div class="sympress-rule-grid">
-                                    <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Cloudflare zone ID', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <input name="<?php echo esc_attr(WordPressCacheSettings::OPTION_CLOUDFLARE_ZONE_ID); ?>" type="text" class="regular-text code sympress-input" value="<?php echo esc_attr($option(WordPressCacheSettings::OPTION_CLOUDFLARE_ZONE_ID)); ?>" autocomplete="off"  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_CLOUDFLARE_ZONE_ID); ?>/>
-                                    </label>
-                                    <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Cloudflare API token', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                    <?php SecretField::render(WordPressCacheSettings::OPTION_CLOUDFLARE_API_TOKEN); ?>
-                                    </label>
-                                </div>
-
-                                <div class="sympress-radio-stack" role="radiogroup" aria-label="<?php echo esc_attr__('Full purge mode', WordPressCacheSettings::TEXT_DOMAIN); ?>">
+                            <?php $this->compatibility?->renderStorage(); ?>
+                            <div class="sympress-card sympress-form-card" data-sympress-backend="local_files http">
+                                <h3><?php echo esc_html__('Clearing the whole cache', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <div class="sympress-radio-stack" role="radiogroup" aria-label="<?php echo esc_attr__('Clearing the whole cache', WordPressCacheSettings::TEXT_DOMAIN); ?>">
                                     <label class="sympress-radio-row">
                                         <input type="radio" name="<?php echo esc_attr(WordPressCacheSettings::OPTION_FULL_PURGE_MODE); ?>" value="local_files" <?php checked($this->settings->fullPurgeMode(), 'local_files'); ?>  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_FULL_PURGE_MODE); ?>/>
                                         <span>
                                             <strong><?php echo esc_html__('Local files', WordPressCacheSettings::TEXT_DOMAIN); ?></strong>
-                                            <small><?php echo esc_html__('Remove cache files from the configured cache path.', WordPressCacheSettings::TEXT_DOMAIN); ?></small>
+                                            <small><?php echo esc_html__('Delete the files in the cache folder.', WordPressCacheSettings::TEXT_DOMAIN); ?></small>
                                         </span>
                                     </label>
                                     <label class="sympress-radio-row">
                                         <input type="radio" name="<?php echo esc_attr(WordPressCacheSettings::OPTION_FULL_PURGE_MODE); ?>" value="endpoint" <?php checked($this->settings->fullPurgeMode(), 'endpoint'); ?>  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_FULL_PURGE_MODE); ?>/>
                                         <span>
                                             <strong><?php echo esc_html__('Secured endpoint', WordPressCacheSettings::TEXT_DOMAIN); ?></strong>
-                                            <small><?php echo esc_html__('Call a protected Nginx purge endpoint for whole-zone purges.', WordPressCacheSettings::TEXT_DOMAIN); ?></small>
+                                            <small><?php echo esc_html__('Call a protected address on the Nginx server that clears the cache.', WordPressCacheSettings::TEXT_DOMAIN); ?></small>
                                         </span>
                                     </label>
                                 </div>
-
                                 <div class="sympress-rule-grid">
                                     <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Full purge endpoint', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__label"><?php echo esc_html__('Address of the secured endpoint', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                         <input name="<?php echo esc_attr(WordPressCacheSettings::OPTION_FULL_PURGE_ENDPOINT); ?>" type="url" class="regular-text code sympress-input" value="<?php echo esc_attr($option(WordPressCacheSettings::OPTION_FULL_PURGE_ENDPOINT)); ?>" placeholder="<?php echo esc_attr(home_url('/__sympress-nginx-cache-purge-all')); ?>"  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_FULL_PURGE_ENDPOINT); ?>/>
                                     </label>
                                     <label class="sympress-field">
-                                        <span class="sympress-field__label"><?php echo esc_html__('Full purge method', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__label"><?php echo esc_html__('HTTP method', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                         <select name="<?php echo esc_attr(WordPressCacheSettings::OPTION_FULL_PURGE_HTTP_METHOD); ?>" class="sympress-input" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_FULL_PURGE_HTTP_METHOD); ?>>
                                             <?php foreach (['PURGE', 'POST', 'DELETE'] as $method) : ?>
                                                 <option value="<?php echo esc_attr($method); ?>" <?php selected($this->settings->fullPurgeHttpMethod(), $method); ?>><?php echo esc_html($method); ?></option>
@@ -773,36 +652,60 @@ final readonly class SettingsPage
                                         </select>
                                     </label>
                                 </div>
-
-                                <label class="sympress-field">
-                                    <span class="sympress-field__label"><?php echo esc_html__('Remote purge endpoints', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                    <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS); ?>" rows="7" class="large-text code sympress-textarea" placeholder="https://cache-agent.internal/purge" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS)); ?></textarea>
-                                    <span class="sympress-field__description"><?php echo esc_html__('One endpoint per line. Requests are normalized and signed when a secret is configured.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                </label>
-                                <label class="sympress-field">
-                                    <span class="sympress-field__label"><?php echo esc_html__('Signing secret', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                    <?php SecretField::render(WordPressCacheSettings::OPTION_REMOTE_SECRET); ?>
-                                    <span class="sympress-field__description"><?php echo esc_html__('Used to sign remote purge payloads for edge workers or sidecar agents.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                </label>
-                                <div class="sympress-inline-state">
-                                    <span><?php echo esc_html__('Configured endpoints', WordPressCacheSettings::TEXT_DOMAIN); ?> <strong><?php echo esc_html((string) ($remote['endpoints'] ?? 0)); ?></strong></span>
-                                    <span><?php echo esc_html__('Signed payloads', WordPressCacheSettings::TEXT_DOMAIN); ?> <strong><?php echo esc_html($this->yesNo((bool) ($remote['signed'] ?? false))); ?></strong></span>
-                                    <span><?php echo esc_html__('Cloudflare configured', WordPressCacheSettings::TEXT_DOMAIN); ?> <strong><?php echo esc_html($this->yesNo((bool) ($cloudflare['configured'] ?? false))); ?></strong></span>
-                                    <span><?php echo esc_html__('Full purge mode', WordPressCacheSettings::TEXT_DOMAIN); ?> <strong><?php echo esc_html((string) ($fullPurge['mode'] ?? 'local_files')); ?></strong></span>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Cloudflare', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <div class="sympress-toggle-stack">
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_CLOUDFLARE_ENABLED, $this->settings->cloudflareEnabled(), __('Also purge Cloudflare', WordPressCacheSettings::TEXT_DOMAIN), __('Marks pages with Cache-Tag headers and purges them at Cloudflare after the local cache. Needs zone ID and API token.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
                                 </div>
+                                <div class="sympress-rule-grid">
+                                    <label class="sympress-field">
+                                        <span class="sympress-field__label"><?php echo esc_html__('Cloudflare zone ID', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <input name="<?php echo esc_attr(WordPressCacheSettings::OPTION_CLOUDFLARE_ZONE_ID); ?>" type="text" class="regular-text code sympress-input" value="<?php echo esc_attr($option(WordPressCacheSettings::OPTION_CLOUDFLARE_ZONE_ID)); ?>" autocomplete="off"  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_CLOUDFLARE_ZONE_ID); ?>/>
+                                    </label>
+                                <?php SecretField::render(WordPressCacheSettings::OPTION_CLOUDFLARE_API_TOKEN, __('Cloudflare API token', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                </div>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Other cache servers', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <label class="sympress-field">
+                                    <span class="sympress-field__label"><?php echo esc_html__('Addresses to notify', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                    <textarea name="<?php echo esc_attr(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS); ?>" rows="7" class="large-text code sympress-textarea" placeholder="https://cache-agent.internal/purge" <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS); ?>><?php echo esc_textarea($option(WordPressCacheSettings::OPTION_REMOTE_ENDPOINTS)); ?></textarea>
+                                    <span class="sympress-field__description"><?php echo esc_html__('One address per line. Each receives the purged pages, signed with the secret if one is stored.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                </label>
+                                <?php SecretField::render(WordPressCacheSettings::OPTION_REMOTE_SECRET, __('Signing secret', WordPressCacheSettings::TEXT_DOMAIN), __('Lets the receiving server check that a request comes from this site.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
                             </div>
                         </section>
 
-                        <p><label><input type="hidden" name="<?php echo esc_attr(WordPressCacheSettings::OPTION_DELETE_ON_UNINSTALL); ?>" value="0"  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_DELETE_ON_UNINSTALL); ?>/><input type="checkbox" name="<?php echo esc_attr(WordPressCacheSettings::OPTION_DELETE_ON_UNINSTALL); ?>" value="1" <?php checked((bool) get_option(WordPressCacheSettings::OPTION_DELETE_ON_UNINSTALL, false)); ?>  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_DELETE_ON_UNINSTALL); ?>/> <?php echo esc_html__('Delete plugin settings, queues and tag index on uninstall (cache files are retained)', WordPressCacheSettings::TEXT_DOMAIN); ?></label></p>
-                        <section id="sympress-tab-layers" class="sympress-cache-panel" data-sympress-panel="layers">
+                        <section id="sympress-tab-advanced" class="sympress-cache-panel" data-sympress-panel="advanced">
                             <div class="sympress-section-heading">
                                 <div>
-                                    <h2><?php echo esc_html__('Heartbeat & Layers', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
-                                    <p><?php echo esc_html__('Reduce admin-ajax pressure and keep other cache layers coordinated after successful Nginx purges.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                    <h2><?php echo esc_html__('Advanced', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                                    <p><?php echo esc_html__('Permissions, interfaces and settings for special cases.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                                 </div>
                             </div>
-
                             <div class="sympress-card sympress-form-card">
+                                <?php $this->permissions?->render(); ?>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Interfaces and diagnostics', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <div class="sympress-toggle-stack">
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_REST_ENABLED, $this->settings->restEnabled(), __('REST API', WordPressCacheSettings::TEXT_DOMAIN), __('Lets other programs purge the cache and read its status. Only for logged-in users with permission.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_DEBUG_HEADERS_ENABLED, $this->settings->debugHeadersEnabled(), __('Debug headers', WordPressCacheSettings::TEXT_DOMAIN), __('Adds Surrogate-Key and X-SymPress-Cache-Tags headers to pages, for troubleshooting or external cache servers.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_LAYER_SYNC_ENABLED, $this->settings->layerSyncEnabled(), __('Inform other caches', WordPressCacheSettings::TEXT_DOMAIN), __('After a purge, informs integrations for the object cache, OPcache or custom caches.', WordPressCacheSettings::TEXT_DOMAIN) . (empty($layers['available']) ? ' ' . __('No such integration is active at the moment.', WordPressCacheSettings::TEXT_DOMAIN) : '')); ?>
+                                </div>
+                                <?php $this->compatibility?->renderHtmlStamp(); ?>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Tag index', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <div class="sympress-toggle-stack">
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_TAG_INDEX_ENABLED, $this->settings->tagIndexEnabled(), __('Use the tag index', WordPressCacheSettings::TEXT_DOMAIN), __('Remembers which pages show which content, so that all of them are purged after a change.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
+                                </div>
+                                <?php $this->compatibility?->renderIndexLimits(); ?>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Heartbeat', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <p><?php echo esc_html__('WordPress regularly contacts the server while admin pages are open. Fewer requests reduce the load.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                                 <div class="sympress-radio-stack" role="radiogroup" aria-label="<?php echo esc_attr__('Heartbeat mode', WordPressCacheSettings::TEXT_DOMAIN); ?>">
                                     <?php foreach (['default', 'reduce', 'disable'] as $mode) : ?>
                                         <label class="sympress-radio-row">
@@ -817,17 +720,17 @@ final readonly class SettingsPage
 
                                 <label class="sympress-field sympress-field--inline">
                                     <span>
-                                        <span class="sympress-field__label"><?php echo esc_html__('Reduced interval', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                                        <span class="sympress-field__description"><?php echo esc_html__('Applies when Heartbeat is set to Reduce activity.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__label"><?php echo esc_html__('Interval (seconds)', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                                        <span class="sympress-field__description"><?php echo esc_html__('Only used with “Reduce activity”.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                                     </span>
                                     <input id="<?php echo esc_attr(WordPressCacheSettings::OPTION_HEARTBEAT_INTERVAL); ?>" name="<?php echo esc_attr(WordPressCacheSettings::OPTION_HEARTBEAT_INTERVAL); ?>" type="number" min="60" max="300" class="small-text sympress-number" value="<?php echo esc_attr((string) $this->settings->heartbeatInterval()); ?>"  <?php FieldOwnership::attributes(WordPressCacheSettings::OPTION_HEARTBEAT_INTERVAL); ?>/>
                                 </label>
 
-                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_LAYER_SYNC_ENABLED, $this->settings->layerSyncEnabled(), __('Layer sync', WordPressCacheSettings::TEXT_DOMAIN), __('After successful Nginx purges, enqueue the integration hook for object cache, OPcache or custom cache layer workers.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-
-                                <div class="sympress-inline-state">
-                                    <span><?php echo esc_html__('Layer integrations available', WordPressCacheSettings::TEXT_DOMAIN); ?> <strong><?php echo esc_html($this->yesNo((bool) ($layers['available'] ?? false))); ?></strong></span>
-                                    <span><?php echo esc_html__('Layer sync enabled', WordPressCacheSettings::TEXT_DOMAIN); ?> <strong><?php echo esc_html($this->yesNo($this->settings->layerSyncEnabled())); ?></strong></span>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Uninstall', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <div class="sympress-toggle-stack">
+                                <?php $this->renderSwitch(WordPressCacheSettings::OPTION_DELETE_ON_UNINSTALL, (bool) get_option(WordPressCacheSettings::OPTION_DELETE_ON_UNINSTALL, false), __('Delete data on uninstall', WordPressCacheSettings::TEXT_DOMAIN), __('Removes plugin settings, queues and the tag index when the plugin is deleted. Cache files are kept.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
                                 </div>
                             </div>
                         </section>
@@ -835,74 +738,48 @@ final readonly class SettingsPage
                         <section id="sympress-tab-tools" class="sympress-cache-panel" data-sympress-panel="tools">
                             <div class="sympress-section-heading">
                                 <div>
-                                    <h2><?php echo esc_html__('Tools', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
-                                    <p><?php echo esc_html__('Operational actions, generated Nginx configuration and environment diagnostics.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                    <h2><?php echo esc_html__('Tools & diagnostics', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                                    <p><?php echo esc_html__('Measurements, server details, setup assistant and settings transfer.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                                 </div>
-                                <button type="button" class="button button-secondary" data-sympress-onboarding-open>
-                                    <?php echo esc_html__('Setup assistant', WordPressCacheSettings::TEXT_DOMAIN); ?>
-                                </button>
                             </div>
-
-                            <?php if ($validation->warnings !== []) : ?>
-                                <div class="sympress-alert is-warning">
-                                    <strong><?php echo esc_html__('Warnings', WordPressCacheSettings::TEXT_DOMAIN); ?></strong>
-                                    <span><?php echo esc_html(implode(' ', $validation->warnings)); ?></span>
-                                </div>
-                            <?php endif; ?>
-
-                            <?php if ($configMissing !== []) : ?>
-                                <div class="sympress-alert is-warning">
-                                    <strong><?php echo esc_html__('Config warning', WordPressCacheSettings::TEXT_DOMAIN); ?></strong>
-                                    <span><?php echo esc_html(sprintf(__('Missing directives: %s', WordPressCacheSettings::TEXT_DOMAIN), implode(', ', $configMissing))); ?></span>
-                                </div>
-                            <?php endif; ?>
-
                             <?php (new CacheMetricsPanel())->render($metrics); ?>
-
-                            <div class="sympress-action-grid">
-                                <?php $this->renderActionCard($this->purgeUrl(), 'update-alt', __('Purge cache', WordPressCacheSettings::TEXT_DOMAIN), __('Delete Nginx cache files for the configured zone.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                <?php $this->renderActionCard($this->purgeActionUrl(true), 'visibility', __('Dry run', WordPressCacheSettings::TEXT_DOMAIN), __('Inspect purge behavior without removing files.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                                <?php $this->renderActionCard($this->queueActionUrl(), 'performance', __('Flush queue', WordPressCacheSettings::TEXT_DOMAIN), __('Process pending automatic purge requests.', WordPressCacheSettings::TEXT_DOMAIN)); ?>
-                            </div>
-
-                            <div class="sympress-card">
-                                <div class="sympress-card__heading">
-                                    <h3><?php echo esc_html__('Generated Nginx config', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                                    <button type="button" class="button button-secondary" data-sympress-copy-config>
-                                        <?php echo esc_html__('Copy config', WordPressCacheSettings::TEXT_DOMAIN); ?>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Setup assistant', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <p><?php echo esc_html__('Applies the recommended settings in three steps.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                <p>
+                                    <button type="button" class="button button-secondary" data-sympress-onboarding-open>
+                                        <?php echo esc_html__('Open setup assistant', WordPressCacheSettings::TEXT_DOMAIN); ?>
                                     </button>
-                                </div>
-                                <textarea class="large-text code sympress-config-output" rows="24" readonly="readonly" data-sympress-config-output><?php echo esc_textarea($generatedConfig); ?></textarea>
+                                </p>
                             </div>
-
-                            <div class="sympress-two-column">
-                                <div class="sympress-card">
-                                    <h3><?php echo esc_html__('Environment', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                                    <table class="sympress-kv-table">
-                                        <tbody>
-                                            <?php $this->renderStatusRow(__('Server', WordPressCacheSettings::TEXT_DOMAIN), (string) ($environment['server_software'] ?: 'unknown')); ?>
-                                            <?php $this->renderStatusRow(__('Nginx', WordPressCacheSettings::TEXT_DOMAIN), (string) $environment['nginx_flavour']); ?>
-                                            <?php $this->renderStatusRow(__('Signals', WordPressCacheSettings::TEXT_DOMAIN), implode(', ', (array) $environment['signals']) ?: 'none'); ?>
-                                            <?php $this->renderStatusRow(__('PHP SAPI', WordPressCacheSettings::TEXT_DOMAIN), (string) $environment['php_sapi']); ?>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div class="sympress-card">
-                                    <h3><?php echo esc_html__('REST surface', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                                    <table class="sympress-kv-table">
-                                        <tbody>
-                                            <?php $this->renderStatusRow(__('REST API', WordPressCacheSettings::TEXT_DOMAIN), $this->yesNo($this->settings->restEnabled())); ?>
-                                            <?php $this->renderStatusRow(__('Selective purge', WordPressCacheSettings::TEXT_DOMAIN), $this->yesNo((bool) ($diagnostics['settings']['selective_purge'] ?? false))); ?>
-                                            <?php $this->renderStatusRow(__('Remote endpoints', WordPressCacheSettings::TEXT_DOMAIN), (string) ($remote['endpoints'] ?? 0)); ?>
-                                            <?php $this->renderStatusRow(__('Cloudflare', WordPressCacheSettings::TEXT_DOMAIN), $this->yesNo((bool) ($cloudflare['configured'] ?? false))); ?>
-                                        </tbody>
-                                    </table>
-                                </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Export and import settings', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <p><?php echo esc_html__('Passwords and other secrets are never exported. Imported values take effect after you save.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                                <p class="sympress-button-row">
+                                    <button type="button" class="button button-secondary" data-sympress-export-settings><?php echo esc_html__('Export settings', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
+                                    <button type="button" class="button button-secondary" data-sympress-import-settings-trigger><?php echo esc_html__('Import settings', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
+                                    <input type="file" accept="application/json" hidden data-sympress-import-settings />
+                                </p>
+                            </div>
+                            <div class="sympress-card">
+                                <h3><?php echo esc_html__('Environment', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <table class="sympress-kv-table">
+                                    <tbody>
+                                        <?php $this->renderStatusRow(__('Server', WordPressCacheSettings::TEXT_DOMAIN), (string) ($environment['server_software'] ?: 'unknown')); ?>
+                                        <?php $this->renderStatusRow(__('Nginx', WordPressCacheSettings::TEXT_DOMAIN), (string) $environment['nginx_flavour']); ?>
+                                        <?php $this->renderStatusRow(__('Signals', WordPressCacheSettings::TEXT_DOMAIN), implode(', ', (array) $environment['signals']) ?: 'none'); ?>
+                                        <?php $this->renderStatusRow(__('PHP SAPI', WordPressCacheSettings::TEXT_DOMAIN), (string) $environment['php_sapi']); ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="sympress-card sympress-form-card">
+                                <h3><?php echo esc_html__('Documentation', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                                <p><a href="https://github.com/SymPress/nginx-cache#readme"><?php echo esc_html__('Read the documentation on GitHub', WordPressCacheSettings::TEXT_DOMAIN); ?></a></p>
                             </div>
                         </section>
 
                         <div class="sympress-save-bar">
-                            <span data-sympress-dirty-state><?php echo esc_html__('Settings are up to date.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
+                            <span data-sympress-dirty-state><?php echo esc_html__('No unsaved changes.', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
                             <?php submit_button(__('Save changes', WordPressCacheSettings::TEXT_DOMAIN), 'primary', 'submit', false); ?>
                         </div>
                     </main>
@@ -944,17 +821,6 @@ final readonly class SettingsPage
         <?php
     }
 
-    private function renderActionCard(string $url, string $icon, string $title, string $description): void
-    {
-        ?>
-        <a class="sympress-action-card" href="<?php echo esc_url($url); ?>">
-            <span class="dashicons dashicons-<?php echo esc_attr($icon); ?>" aria-hidden="true"></span>
-            <strong><?php echo esc_html($title); ?></strong>
-            <small><?php echo esc_html($description); ?></small>
-        </a>
-        <?php
-    }
-
     private function renderSwitch(string $option, bool $checked, string $title, string $description): void
     {
         ?>
@@ -964,23 +830,6 @@ final readonly class SettingsPage
             <span class="sympress-switch__track" aria-hidden="true"></span>
             <span class="sympress-switch__copy">
                 <strong><?php echo esc_html($title); ?></strong>
-                <small><?php echo esc_html($description); ?></small>
-            </span>
-        </label>
-        <?php
-    }
-
-    private function renderDashboardSwitch(string $option, bool $checked, string $title, string $description): void
-    {
-        ?>
-        <label class="sympress-setting-row sympress-setting-row--switch">
-            <span><?php echo esc_html($title); ?></span>
-            <span>
-                <span class="sympress-mini-switch">
-                    <input type="hidden" name="<?php echo esc_attr($option); ?>" value="0"  <?php FieldOwnership::attributes($option); ?>/>
-                    <input type="checkbox" name="<?php echo esc_attr($option); ?>" value="1" <?php checked($checked); ?>  <?php FieldOwnership::attributes($option); ?>/>
-                    <span aria-hidden="true"></span>
-                </span>
                 <small><?php echo esc_html($description); ?></small>
             </span>
         </label>
@@ -1018,13 +867,12 @@ final readonly class SettingsPage
     private function renderOnboardingModal(): void
     {
         ?>
-        <div class="sympress-onboarding-modal" data-sympress-onboarding hidden>
-            <div class="sympress-onboarding-modal__backdrop" data-sympress-onboarding-close></div>
-            <div class="sympress-onboarding-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="sympress-onboarding-title">
+        <dialog class="sympress-onboarding-modal" data-sympress-onboarding aria-labelledby="sympress-onboarding-title">
+            <div class="sympress-onboarding-modal__dialog">
                 <div class="sympress-onboarding-modal__header">
                     <div>
                         <span><?php echo esc_html__('Nginx Cache setup', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
-                        <h2 id="sympress-onboarding-title"><?php echo esc_html__('Erste Schritte', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
+                        <h2 id="sympress-onboarding-title"><?php echo esc_html__('Get started', WordPressCacheSettings::TEXT_DOMAIN); ?></h2>
                     </div>
                     <button type="button" class="button-link sympress-modal-close" data-sympress-onboarding-close aria-label="<?php echo esc_attr__('Close setup assistant', WordPressCacheSettings::TEXT_DOMAIN); ?>">
                         <span class="dashicons dashicons-no-alt" aria-hidden="true"></span>
@@ -1037,25 +885,25 @@ final readonly class SettingsPage
                 </div>
                 <div class="sympress-onboarding-modal__body">
                     <section data-sympress-onboarding-step>
-                        <h3><?php echo esc_html__('1. Cache-Zone festlegen', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                        <p><?php echo esc_html__('Nutze einen absoluten Pfad, der von PHP lesbar und schreibbar ist. Fuer WooCommerce oder Membership-Seiten bleibt das Safe- oder Commerce-Profil die robuste Wahl.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                        <h3><?php echo esc_html__('1. Cache folder', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                        <p><?php echo esc_html__('The cache folder is set under Nginx server. PHP must be able to read and write it. Ask your host for the path if you do not know it.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                     </section>
                     <section data-sympress-onboarding-step hidden>
-                        <h3><?php echo esc_html__('2. Automatische Purges aktivieren', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                        <p><?php echo esc_html__('Der Assistent aktiviert automatische, selektive Purges, Queue/Debounce und Prewarm. So wird das Plugin zur ruhigen Performance-Zentrale statt zum manuellen Werkzeugkasten.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                        <h3><?php echo esc_html__('2. Automatic purge and preload', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                        <p><?php echo esc_html__('The assistant turns on automatic purge, the queue and preload, limits Heartbeat requests, and keeps the REST API and tag index on. You can change each setting later.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                     </section>
                     <section data-sympress-onboarding-step hidden>
-                        <h3><?php echo esc_html__('3. Regeln und Tools pruefen', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                        <p><?php echo esc_html__('Nach dem Speichern findest du die deploybare Nginx-Konfiguration im Tools-Tab. Advanced Rules kannst du spaeter fuer Sonderfaelle wie private Bereiche, Cookies oder Bots ergaenzen.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                        <h3><?php echo esc_html__('3. Install the Nginx config', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                        <p><?php echo esc_html__('After saving you find the generated config under Nginx server. Caching only works once it is installed on the server.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                     </section>
                 </div>
                 <div class="sympress-onboarding-modal__footer">
-                    <button type="button" class="button button-secondary" data-sympress-onboarding-prev disabled><?php echo esc_html__('Zurueck', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
-                    <button type="button" class="button button-primary" data-sympress-onboarding-next><?php echo esc_html__('Weiter', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
-                    <button type="button" class="button button-primary" data-sympress-onboarding-finish hidden><?php echo esc_html__('Empfohlene Einstellungen speichern', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
+                    <button type="button" class="button button-secondary" data-sympress-onboarding-prev disabled><?php echo esc_html__('Back', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
+                    <button type="button" class="button button-primary" data-sympress-onboarding-next><?php echo esc_html__('Next', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
+                    <button type="button" class="button button-primary" data-sympress-onboarding-finish hidden><?php echo esc_html__('Save recommended settings', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
                 </div>
             </div>
-        </div>
+        </dialog>
         <?php
     }
 
@@ -1131,7 +979,6 @@ final readonly class SettingsPage
             .sympress-cache-admin input[type="radio"]:checked::before {
                 background: var(--sympress-brand-strong);
             }
-            .sympress-mini-switch input:focus-visible + span,
             .sympress-switch input:focus-visible + .sympress-switch__track {
                 outline: 2px solid var(--sympress-brand-strong);
                 outline-offset: 3px;
@@ -1216,40 +1063,10 @@ final readonly class SettingsPage
                 font-weight: 600;
                 white-space: nowrap;
             }
-            .sympress-cache-hero {
-                display: flex;
-                align-items: flex-start;
-                justify-content: space-between;
-                gap: 24px;
-                padding: 28px;
-                margin: 22px 0 16px;
-                background: var(--sympress-surface);
-                border: 1px solid var(--sympress-border);
-                border-top: 4px solid var(--sympress-brand);
-                border-radius: 8px;
-                box-shadow: 0 10px 28px rgba(0, 0, 0, .05);
-            }
-            .sympress-cache-hero h1 { margin: 8px 0 8px; font-size: 34px; line-height: 1.15; font-weight: 700; color: var(--sympress-text); }
-            .sympress-cache-hero p { max-width: 760px; margin: 0; color: var(--sympress-muted); font-size: 15px; line-height: 1.6; }
-            .sympress-cache-hero__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; min-width: 310px; }
-            .sympress-cache-hero__actions .button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
-            .sympress-cache-hero__actions .dashicons { width: 16px; height: 16px; font-size: 16px; }
             .sympress-cache-status { display: inline-flex; align-items: center; gap: 8px; color: var(--sympress-muted); font-size: 13px; font-weight: 600; }
             .sympress-cache-status__dot { width: 9px; height: 9px; border-radius: 99px; background: currentColor; }
             .sympress-cache-status.is-good { color: var(--sympress-success); }
             .sympress-cache-status.is-warning { color: var(--sympress-warning); }
-            .sympress-onboarding-callout {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 20px;
-                padding: 18px 20px;
-                margin: 0 0 16px;
-                background: color-mix(in srgb, var(--sympress-brand) 8%, #fff);
-                border: 1px solid color-mix(in srgb, var(--sympress-brand) 26%, #fff);
-                border-radius: 8px;
-            }
-            .sympress-onboarding-callout p { margin: 4px 0 0; color: var(--sympress-muted); }
             .sympress-cache-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
             .sympress-cache-tabs {
                 position: sticky;
@@ -1288,28 +1105,6 @@ final readonly class SettingsPage
             .sympress-cache-tabs__item.is-active {
                 box-shadow: inset 3px 0 0 var(--sympress-brand);
             }
-            .sympress-cache-help {
-                display: grid;
-                grid-template-columns: auto minmax(0, 1fr) auto;
-                align-items: center;
-                gap: 9px;
-                min-height: 42px;
-                margin-top: auto;
-                padding: 12px 10px 0;
-                border-top: 1px solid #f0f0f1;
-                color: var(--sympress-muted);
-                text-decoration: none;
-                font-size: 13px;
-                line-height: 1.25;
-            }
-            .sympress-cache-help:hover {
-                color: var(--sympress-brand-strong);
-            }
-            .sympress-cache-help .dashicons {
-                width: 16px;
-                height: 16px;
-                font-size: 16px;
-            }
             .sympress-cache-content { min-width: 0; padding-top: 16px; }
             .sympress-cache-panel { display: none; }
             .sympress-cache-panel.is-active { display: grid; gap: 16px; }
@@ -1326,8 +1121,7 @@ final readonly class SettingsPage
             .sympress-section-heading h2 { margin: 0 0 8px; color: var(--sympress-text); font-size: 20px; font-weight: 600; line-height: 1.4; }
             .sympress-section-heading p { margin: 0; color: var(--sympress-muted); font-size: 14px; line-height: 1.55; }
             .sympress-card,
-            .sympress-metric,
-            .sympress-action-card {
+            .sympress-metric {
                 background: var(--sympress-surface);
                 border: 1px solid var(--sympress-border);
                 border-radius: 8px;
@@ -1340,7 +1134,6 @@ final readonly class SettingsPage
             .sympress-card__heading h3 { margin: 0; }
             .sympress-card__heading p { margin: 6px 0 0; }
             .sympress-metrics-grid,
-            .sympress-action-grid,
             .sympress-two-column,
             .sympress-rule-grid {
                 display: grid;
@@ -1359,7 +1152,6 @@ final readonly class SettingsPage
             .sympress-metric.is-warning { border-left-color: var(--sympress-warning); }
             .sympress-metric span,
             .sympress-metric small,
-            .sympress-action-card small,
             .sympress-field__description,
             .sympress-switch small,
             .sympress-profile-card small,
@@ -1446,104 +1238,26 @@ final readonly class SettingsPage
             }
             .sympress-dashboard-grid {
                 display: grid;
-                grid-template-columns: minmax(0, 1.08fr) minmax(360px, .92fr);
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 16px;
                 align-items: start;
             }
-            .sympress-side-stack { display: grid; gap: 16px; }
-            .sympress-dashboard-settings { min-height: 100%; }
-            .sympress-setting-row {
-                display: grid;
-                grid-template-columns: 176px minmax(0, 1fr);
-                gap: 18px;
-                align-items: start;
-                padding: 11px 0;
-            }
-            .sympress-setting-row + .sympress-setting-row { border-top: 1px solid #f0f0f1; }
-            .sympress-setting-row > span:first-child {
-                color: var(--sympress-text);
-                font-weight: 600;
-                line-height: 32px;
-            }
-            .sympress-setting-row small,
+            .sympress-setup-list,
+            .sympress-history-list { margin: 0; }
+            .sympress-setup-list > div,
+            .sympress-history-list > li { margin: 0; padding: 10px 0; border-top: 1px solid var(--sympress-border); }
+            .sympress-setup-list > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 4px 16px; }
+            .sympress-setup-list dt { font-weight: 600; }
+            .sympress-setup-list dd { margin: 0; overflow-wrap: anywhere; }
+            .sympress-history-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+            .sympress-history-list small { flex-basis: 100%; }
+            .sympress-history-list .is-failed { color: #b32d2e; }
             .sympress-card small {
                 display: block;
                 margin-top: 6px;
                 color: var(--sympress-muted);
                 line-height: 1.4;
             }
-            .sympress-setting-row .sympress-textarea { min-height: 84px; }
-            .sympress-mini-switch {
-                position: relative;
-                display: inline-flex;
-                width: 40px;
-                height: 22px;
-                vertical-align: middle;
-                margin: 4px 10px 0 0;
-            }
-            .sympress-mini-switch input[type="checkbox"] {
-                position: absolute;
-                opacity: 0;
-                pointer-events: none;
-            }
-            .sympress-mini-switch > span {
-                position: absolute;
-                inset: 0;
-                border-radius: 99px;
-                background: #a7aaad;
-                transition: background .16s ease;
-            }
-            .sympress-mini-switch > span::after {
-                content: "";
-                position: absolute;
-                top: 3px;
-                left: 3px;
-                width: 16px;
-                height: 16px;
-                border-radius: 50%;
-                background: #fff;
-                transition: transform .16s ease;
-            }
-            .sympress-mini-switch input[type="checkbox"]:checked + span { background: var(--sympress-brand); }
-            .sympress-mini-switch input[type="checkbox"]:checked + span::after { transform: translateX(18px); }
-            .sympress-config-output.is-compact {
-                min-height: 180px;
-                resize: vertical;
-                background: #f6f7f7;
-            }
-            .sympress-config-actions {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 10px;
-                margin-top: 12px;
-            }
-            .sympress-config-actions .button { text-align: center; }
-            .sympress-history-table {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 13px;
-            }
-            .sympress-history-table th,
-            .sympress-history-table td {
-                padding: 9px 10px;
-                border: 1px solid #e7e8ea;
-                text-align: left;
-            }
-            .sympress-history-table th {
-                background: #f6f7f7;
-                color: var(--sympress-text);
-                font-weight: 700;
-            }
-            .sympress-action-card {
-                display: grid;
-                grid-template-columns: auto minmax(0, 1fr);
-                gap: 4px 12px;
-                padding: 16px;
-                color: var(--sympress-text);
-                text-decoration: none;
-            }
-            .sympress-action-card:hover { border-color: var(--sympress-brand); color: var(--sympress-brand-strong); }
-            .sympress-action-card .dashicons { grid-row: span 2; color: var(--sympress-brand); }
             .sympress-form-card { display: grid; gap: 20px; min-width: 0; }
             .sympress-field { display: grid; gap: 8px; min-width: 0; }
             .sympress-cache-admin fieldset { min-width: 0; }
@@ -1637,11 +1351,17 @@ final readonly class SettingsPage
                 border: 1px solid var(--sympress-border);
                 border-radius: 8px;
                 box-shadow: 0 4px 16px rgba(0, 0, 0, .035);
+                position: sticky;
+                bottom: 8px;
+                z-index: 2;
             }
+            .sympress-cache-panel[data-sympress-panel="dashboard"].is-active ~ .sympress-save-bar:not(.is-dirty),
+            .sympress-cache-admin [data-sympress-backend][hidden] { display: none; }
+            .sympress-button-row { display: flex; flex-wrap: wrap; gap: 8px; }
             .sympress-save-bar .submit { margin: 0; padding: 0; }
-            .sympress-onboarding-modal[hidden] { display: none; }
-            .sympress-onboarding-modal { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; padding: 24px; }
-            .sympress-onboarding-modal__backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .38); }
+            .sympress-onboarding-modal { max-width: calc(100vw - 32px); padding: 0; border: 0; background: transparent; }
+            .sympress-onboarding-modal .button[hidden] { display: none; }
+            .sympress-onboarding-modal::backdrop { background: rgba(0, 0, 0, .38); }
             .sympress-onboarding-modal__dialog {
                 position: relative;
                 width: min(620px, 100%);
@@ -1680,18 +1400,12 @@ final readonly class SettingsPage
                     display: flex;
                     flex-direction: row;
                     min-height: 0;
-                    overflow-x: auto;
+                    flex-wrap: wrap;
                     border-top: 1px solid var(--sympress-border);
                     border-radius: 8px;
                 }
                 .sympress-cache-tabs__item { min-width: max-content; }
                 .sympress-cache-tabs__item.is-active { box-shadow: inset 0 -3px 0 var(--sympress-brand); }
-                .sympress-cache-help {
-                    min-width: max-content;
-                    margin-top: 0;
-                    padding: 10px 12px;
-                    border-top: 0;
-                }
                 .sympress-metrics-grid,
                 .sympress-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
                 .sympress-dashboard-grid { grid-template-columns: 1fr; }
@@ -1699,8 +1413,14 @@ final readonly class SettingsPage
             @media (max-width: 782px) {
                 .sympress-product-actions,
                 .sympress-welcome-panel,
-                .sympress-section-heading,
-                .sympress-save-bar { flex-direction: column; align-items: stretch; }
+                .sympress-section-heading { flex-direction: column; align-items: stretch; }
+                .sympress-save-bar { padding: 8px 12px; }
+                .sympress-radio-row input[type="radio"],
+                .sympress-profile-grid input[type="radio"] { flex: none; width: 24px; min-width: 24px; height: 24px; }
+                .sympress-cache-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+                .sympress-cache-tabs__item { min-width: 0; }
+                .sympress-table-scroll td label { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+                .sympress-cache-admin summary { min-height: 44px; align-content: center; }
                 .sympress-product-actions {
                     display: grid;
                     grid-template-columns: 1fr;
@@ -1712,14 +1432,10 @@ final readonly class SettingsPage
                     text-align: left;
                 }
                 .sympress-metrics-grid,
-                .sympress-action-grid,
-                .sympress-quick-actions,
+                    .sympress-quick-actions,
                 .sympress-two-column,
-                .sympress-config-actions,
                 .sympress-rule-grid,
                 .sympress-profile-grid { grid-template-columns: 1fr; }
-                .sympress-setting-row { grid-template-columns: 1fr; gap: 6px; }
-                .sympress-setting-row > span:first-child { line-height: 1.3; }
                 .sympress-field--inline { grid-template-columns: 1fr; }
             }
         </style>
@@ -1753,6 +1469,7 @@ final readonly class SettingsPage
                     return;
                 }
 
+                const form = root.querySelector('[data-sympress-settings-form]');
                 const tabs = [...root.querySelectorAll('[data-sympress-tab]')];
                 const panels = [...root.querySelectorAll('[data-sympress-panel]')];
                 const selectTab = (id, pushHash = true) => {
@@ -1762,86 +1479,50 @@ final readonly class SettingsPage
                         tab.setAttribute('aria-pressed', active ? 'true' : 'false');
                     });
                     panels.forEach((panel) => panel.classList.toggle('is-active', panel.dataset.sympressPanel === id));
+                    if (form) {
+                        // The browser carries this fragment through the redirect, so saving returns to the same section.
+                        form.action = `options.php#${id}`;
+                    }
                     if (pushHash && window.history.replaceState) {
                         window.history.replaceState(null, '', `#${id}`);
                     }
                 };
 
                 tabs.forEach((tab) => tab.addEventListener('click', () => selectTab(tab.dataset.sympressTab || 'dashboard')));
-                root.querySelectorAll('[data-sympress-tab-jump]').forEach((button) => {
-                    button.addEventListener('click', () => selectTab(button.dataset.sympressTabJump || 'dashboard'));
+                const moved = { layers: 'advanced' };
+                const selectFromHash = () => {
+                    const hash = window.location.hash.replace('#', '');
+                    const id = moved[hash] || hash;
+                    if (panels.some((panel) => panel.dataset.sympressPanel === id)) {
+                        selectTab(id, false);
+                    }
+                };
+                selectFromHash();
+                window.addEventListener('hashchange', () => {
+                    selectFromHash();
+                    root.querySelector('[data-sympress-tab][aria-pressed="true"]')?.focus();
                 });
-                const initial = window.location.hash.replace('#', '');
-                if (initial && panels.some((panel) => panel.dataset.sympressPanel === initial)) {
-                    selectTab(initial, false);
+
+                const backend = root.querySelector('[data-sympress-backend-select]');
+                const showBackendFields = () => root.querySelectorAll('[data-sympress-backend]').forEach((group) => {
+                    group.hidden = !group.dataset.sympressBackend.split(' ').includes(backend.value);
+                });
+                if (backend) {
+                    backend.addEventListener('change', showBackendFields);
+                    showBackendFields();
                 }
 
-                const form = root.querySelector('[data-sympress-settings-form]');
                 const dirty = root.querySelector('[data-sympress-dirty-state]');
+                const markDirty = (message) => {
+                    if (dirty) {
+                        dirty.textContent = message;
+                        dirty.closest?.('.sympress-save-bar')?.classList.add('is-dirty');
+                    }
+                };
                 if (form && dirty) {
                     form.addEventListener('input', () => {
-                        dirty.textContent = '<?php echo esc_js(__('Unsaved changes', WordPressCacheSettings::TEXT_DOMAIN)); ?>';
+                        markDirty('<?php echo esc_js(__('Unsaved changes', WordPressCacheSettings::TEXT_DOMAIN)); ?>');
                     }, { once: true });
-                }
-
-                if (form) {
-                    const syncDuplicateFields = (source) => {
-                        if (!source?.name || source.type === 'hidden' || source.type === 'file' || source.type === 'submit') {
-                            return;
-                        }
-
-                        const fields = [...form.querySelectorAll(`[name="${CSS.escape(source.name)}"]`)].filter((field) => field !== source && field.type !== 'hidden');
-                        fields.forEach((field) => {
-                            if (source.type === 'checkbox') {
-                                if (field.type === 'checkbox') {
-                                    field.checked = source.checked;
-                                } else {
-                                    field.value = source.checked ? '1' : '0';
-                                }
-                                return;
-                            }
-
-                            if (source.type === 'radio') {
-                                if (!source.checked) {
-                                    return;
-                                }
-                                if (field.type === 'radio') {
-                                    field.checked = field.value === source.value;
-                                } else {
-                                    field.value = source.value;
-                                }
-                                return;
-                            }
-
-                            if (field.type === 'checkbox') {
-                                field.checked = String(source.value) === '1';
-                            } else if (field.type === 'radio') {
-                                field.checked = field.value === source.value;
-                            } else {
-                                field.value = source.value;
-                            }
-                        });
-                    };
-
-                    form.addEventListener('input', (event) => syncDuplicateFields(event.target));
-                    form.addEventListener('change', (event) => syncDuplicateFields(event.target));
-
-                    form.addEventListener('submit', () => {
-                        const owners = new Map();
-                        const fields = [...form.elements].filter((field) => field.name && !field.disabled);
-                        fields.forEach((field) => {
-                            const panel = field.closest('[data-sympress-panel]');
-                            if (!owners.has(field.name) || panel?.classList.contains('is-active')) {
-                                owners.set(field.name, panel);
-                            }
-                        });
-                        fields.forEach((field) => {
-                            if (owners.get(field.name) === field.closest('[data-sympress-panel]')) {
-                                return;
-                            }
-                            field.disabled = true;
-                        });
-                    });
                 }
 
                 root.querySelectorAll('[data-sympress-copy-config]').forEach((copy) => {
@@ -1926,7 +1607,7 @@ final readonly class SettingsPage
                         });
                     });
 
-                    dirty && (dirty.textContent = '<?php echo esc_js(__('Imported settings are not saved yet.', WordPressCacheSettings::TEXT_DOMAIN)); ?>');
+                    markDirty('<?php echo esc_js(__('Imported settings are not saved yet.', WordPressCacheSettings::TEXT_DOMAIN)); ?>');
                 };
 
                 exportButton?.addEventListener('click', () => {
@@ -1947,7 +1628,7 @@ final readonly class SettingsPage
                     try {
                         applySettings(JSON.parse(await file.text()));
                     } catch (error) {
-                        dirty && (dirty.textContent = '<?php echo esc_js(__('Import failed. Please choose a valid JSON file.', WordPressCacheSettings::TEXT_DOMAIN)); ?>');
+                        markDirty('<?php echo esc_js(__('Import failed. Please choose a valid JSON file.', WordPressCacheSettings::TEXT_DOMAIN)); ?>');
                     } finally {
                         importInput.value = '';
                     }
@@ -1985,17 +1666,13 @@ final readonly class SettingsPage
                     }
                 };
                 const open = () => {
-                    modal.hidden = false;
                     index = 0;
                     renderStep();
-                    modal.querySelector('button')?.focus();
-                };
-                const close = () => {
-                    modal.hidden = true;
+                    modal.showModal();
                 };
 
                 openButtons.forEach((button) => button.addEventListener('click', open));
-                closeButtons.forEach((button) => button.addEventListener('click', close));
+                closeButtons.forEach((button) => button.addEventListener('click', () => modal.close()));
                 prev?.addEventListener('click', () => {
                     index = Math.max(0, index - 1);
                     renderStep();
@@ -2021,11 +1698,6 @@ final readonly class SettingsPage
                         completed.value = '1';
                     }
                     form.requestSubmit ? form.requestSubmit() : form.submit();
-                });
-                document.addEventListener('keydown', (event) => {
-                    if (event.key === 'Escape' && !modal.hidden) {
-                        close();
-                    }
                 });
             })();
         </script>
@@ -2234,11 +1906,24 @@ final readonly class SettingsPage
         <?php
     }
 
-    private function yesNo(bool $value): string
+    /** @return list<array{string, string, string}> */
+    private function setupSummary(): array
     {
-        return $value
-            ? __('Yes', WordPressCacheSettings::TEXT_DOMAIN)
-            : __('No', WordPressCacheSettings::TEXT_DOMAIN);
+        $onOff = static fn (bool $on): string => $on ? __('On', WordPressCacheSettings::TEXT_DOMAIN) : __('Off', WordPressCacheSettings::TEXT_DOMAIN);
+        $sitemap = ($this->backendSettings?->integer('prewarm_sitemap') ?? 0) !== 0;
+        $targets = count($this->settings->prewarmUrls());
+
+        return [
+            [__('Automatic purge', WordPressCacheSettings::TEXT_DOMAIN), $onOff($this->settings->autoPurgeEnabled()), 'purge'],
+            [
+        __('Preload', WordPressCacheSettings::TEXT_DOMAIN), $this->settings->prewarmEnabled()
+                ? sprintf($sitemap ? _n('On, %s fixed address and the sitemap', 'On, %s fixed addresses and the sitemap', $targets, WordPressCacheSettings::TEXT_DOMAIN) : _n('On, %s fixed address', 'On, %s fixed addresses', $targets, WordPressCacheSettings::TEXT_DOMAIN), number_format_i18n($targets))
+                : $onOff(false), 'preload',
+            ],
+            [__('Cache folder', WordPressCacheSettings::TEXT_DOMAIN), $this->settings->cachePath(), 'cache'],
+            [__('Cache profile', WordPressCacheSettings::TEXT_DOMAIN), $this->profileLabel($this->settings->profile()), 'cache'],
+            [__('Cloudflare', WordPressCacheSettings::TEXT_DOMAIN), $onOff($this->settings->cloudflareConfigured()), 'remote'],
+        ];
     }
 
     private function profileLabel(CacheProfile $profile): string
@@ -2255,11 +1940,11 @@ final readonly class SettingsPage
     private function profileDescription(CacheProfile $profile): string
     {
         return match ($profile) {
-            CacheProfile::Safe => __('Defensive defaults for mixed WordPress sites.', WordPressCacheSettings::TEXT_DOMAIN),
-            CacheProfile::Commerce => __('Extra WooCommerce, EDD and membership bypasses.', WordPressCacheSettings::TEXT_DOMAIN),
-            CacheProfile::Publishing => __('Lean cache rules for editorial publishing.', WordPressCacheSettings::TEXT_DOMAIN),
-            CacheProfile::Headless => __('Keeps REST routes cacheable for headless frontends.', WordPressCacheSettings::TEXT_DOMAIN),
-            CacheProfile::HighTraffic => __('Allows safe version query strings on busy sites.', WordPressCacheSettings::TEXT_DOMAIN),
+            CacheProfile::Safe => __('For most sites. Excludes cart, checkout and member areas.', WordPressCacheSettings::TEXT_DOMAIN),
+            CacheProfile::Commerce => __('For shops and member areas. Currently the same rules as Safe.', WordPressCacheSettings::TEXT_DOMAIN),
+            CacheProfile::Publishing => __('For magazines and blogs. Not for shops or member areas.', WordPressCacheSettings::TEXT_DOMAIN),
+            CacheProfile::Headless => __('For separate frontends: also caches the REST API. Not for shops or member areas.', WordPressCacheSettings::TEXT_DOMAIN),
+            CacheProfile::HighTraffic => __('Also caches addresses with a version parameter. Not for shops or member areas.', WordPressCacheSettings::TEXT_DOMAIN),
         };
     }
 
@@ -2279,18 +1964,5 @@ final readonly class SettingsPage
             'disable' => __('Deregisters Heartbeat on frontend and admin screens, while preserving editor screens.', WordPressCacheSettings::TEXT_DOMAIN),
             default => __('Keeps WordPress default Heartbeat behavior.', WordPressCacheSettings::TEXT_DOMAIN),
         };
-    }
-
-    private function date(int $timestamp): string
-    {
-        if ($timestamp <= 0) {
-            return '';
-        }
-
-        $date = function_exists('wp_date')
-            ? wp_date('Y-m-d H:i:s', $timestamp)
-            : gmdate('Y-m-d H:i:s', $timestamp);
-
-        return is_string($date) ? $date : '';
     }
 }

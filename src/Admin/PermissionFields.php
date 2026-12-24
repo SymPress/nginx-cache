@@ -6,13 +6,12 @@ namespace SymPress\NginxCache\Admin;
 
 use SymPress\NginxCache\Security\Capabilities;
 use SymPress\NginxCache\Settings\ConfigurationCatalog;
-use SymPress\NginxCache\Settings\NetworkSettings;
 use SymPress\NginxCache\Settings\OptionSource;
 use SymPress\NginxCache\Settings\WordPressCacheSettings;
 
 final readonly class PermissionFields
 {
-    public function __construct(private OptionSource $options, private NetworkSettings $network)
+    public function __construct(private OptionSource $options)
     {
     }
 
@@ -27,8 +26,8 @@ final readonly class PermissionFields
         $selected = is_array($selected) ? $selected : [];
         ?>
         <fieldset class="sympress-form-field">
-            <legend><strong><?php echo esc_html__('Purge permissions', WordPressCacheSettings::TEXT_DOMAIN); ?></strong></legend>
-            <p><?php echo esc_html__('Selected roles may purge public URLs. Full purges and settings remain restricted to administrators.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+            <legend><strong><?php echo esc_html__('Who may purge pages', WordPressCacheSettings::TEXT_DOMAIN); ?></strong></legend>
+            <p><?php echo esc_html__('These roles may purge single public pages. Only administrators may clear the whole cache and change settings.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
             <input type="hidden" name="<?php echo esc_attr(Capabilities::ROLES_OPTION); ?>[]" value=""  <?php FieldOwnership::attributes(Capabilities::ROLES_OPTION); ?>/>
             <?php foreach (wp_roles()->get_names() as $role => $name) : ?>
                 <?php if ($role === 'administrator') {
@@ -43,19 +42,19 @@ final readonly class PermissionFields
     public function managedFields(): void
     {
         $screen = get_current_screen();
-        if ($screen === null || !in_array($screen->id, ['settings_page_sympress-nginx-cache', 'tools_page_sympress-nginx-cache'], true) || !$this->network->active()) {
+        if ($screen === null || !in_array($screen->id, ['settings_page_sympress-nginx-cache', 'tools_page_sympress-nginx-cache'], true)) {
             return;
         }
-        $managed = array_values(array_filter(array_keys(ConfigurationCatalog::defaults()), $this->network->managed(...)));
+        $managed = array_values(array_filter(array_keys(ConfigurationCatalog::defaults()), $this->options->locked(...)));
         ?>
         <script>
             (() => {
                 const managed = <?php echo wp_json_encode($managed); ?>;
-                const message = <?php echo wp_json_encode(__('Managed by the network', WordPressCacheSettings::TEXT_DOMAIN)); ?>;
+                const message = <?php echo wp_json_encode(__('Locked: set by the network or by a constant in the server configuration.', WordPressCacheSettings::TEXT_DOMAIN)); ?>;
                 const root = document.querySelector('.sympress-cache-admin');
                 if (!root) return;
                 for (const field of root.querySelectorAll('input[name], select[name], textarea[name]')) {
-                    if (!managed.includes(field.name.replace(/\[.*$/, ''))) continue;
+                    if (field.type === 'hidden' || !managed.includes(field.name.replace(/\[.*$/, ''))) continue;
                     field.disabled = true;
                     field.readOnly = true;
                     field.title = message;

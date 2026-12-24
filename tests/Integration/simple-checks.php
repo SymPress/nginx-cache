@@ -72,7 +72,7 @@ check($xpath->query('//h1')->length === 1 && $xpath->query('//form//form')->leng
 check(str_contains($markup, 'operation" value="apply') && str_contains($markup, 'name="preset" value="large"') && !str_contains($markup, 'action="options.php"'), 'preview renders an explicit authenticated apply step');
 check($xpath->query('//input[@type="text"]')->length === 1 && $xpath->query('//input[@type="checkbox"]')->length === 2, 'simple view exposes only the path and two switches');
 check(strpos($markup, 'data-sympress-page-coverage') < strpos($markup, 'data-sympress-hit-rate') && $xpath->query('//details[contains(@class,"sympress-simple-statistics")]//*[@data-sympress-hit-rate]')->length === 1, 'page coverage leads; the HTTP hit rate sits in the technical statistics');
-check(str_contains($markup, 'Cache-Abdeckung nicht ermittelbar') && !str_contains($markup, '0 von 0'), 'missing coverage data is not reported as zero pages');
+check(str_contains($markup, 'Cache coverage cannot be determined') && !str_contains($markup, '0 von 0'), 'missing coverage data is not reported as zero pages');
 
 $coverageRoot = sys_get_temp_dir() . '/sympress-coverage-' . bin2hex(random_bytes(6));
 mkdir($coverageRoot);
