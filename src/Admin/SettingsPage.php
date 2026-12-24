@@ -867,9 +867,8 @@ final readonly class SettingsPage
     private function renderOnboardingModal(): void
     {
         ?>
-        <div class="sympress-onboarding-modal" data-sympress-onboarding hidden>
-            <div class="sympress-onboarding-modal__backdrop" data-sympress-onboarding-close></div>
-            <div class="sympress-onboarding-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="sympress-onboarding-title">
+        <dialog class="sympress-onboarding-modal" data-sympress-onboarding aria-labelledby="sympress-onboarding-title">
+            <div class="sympress-onboarding-modal__dialog">
                 <div class="sympress-onboarding-modal__header">
                     <div>
                         <span><?php echo esc_html__('Nginx Cache setup', WordPressCacheSettings::TEXT_DOMAIN); ?></span>
@@ -886,25 +885,25 @@ final readonly class SettingsPage
                 </div>
                 <div class="sympress-onboarding-modal__body">
                     <section data-sympress-onboarding-step>
-                        <h3><?php echo esc_html__('1. Cache-Zone festlegen', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                        <p><?php echo esc_html__('Nutze einen absoluten Pfad, der von PHP lesbar und schreibbar ist. Fuer WooCommerce oder Membership-Seiten bleibt das Safe- oder Commerce-Profil die robuste Wahl.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                        <h3><?php echo esc_html__('1. Cache folder', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                        <p><?php echo esc_html__('The cache folder is set under Nginx server. PHP must be able to read and write it. Ask your host for the path if you do not know it.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                     </section>
                     <section data-sympress-onboarding-step hidden>
-                        <h3><?php echo esc_html__('2. Automatische Purges aktivieren', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                        <p><?php echo esc_html__('Der Assistent aktiviert automatische, selektive Purges, Queue/Debounce und Prewarm. So wird das Plugin zur ruhigen Performance-Zentrale statt zum manuellen Werkzeugkasten.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                        <h3><?php echo esc_html__('2. Automatic purge and preload', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                        <p><?php echo esc_html__('The assistant turns on automatic purge, the queue and preload, limits Heartbeat requests, and keeps the REST API and tag index on. You can change each setting later.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                     </section>
                     <section data-sympress-onboarding-step hidden>
-                        <h3><?php echo esc_html__('3. Regeln und Tools pruefen', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
-                        <p><?php echo esc_html__('Nach dem Speichern findest du die deploybare Nginx-Konfiguration im Tools-Tab. Advanced Rules kannst du spaeter fuer Sonderfaelle wie private Bereiche, Cookies oder Bots ergaenzen.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
+                        <h3><?php echo esc_html__('3. Install the Nginx config', WordPressCacheSettings::TEXT_DOMAIN); ?></h3>
+                        <p><?php echo esc_html__('After saving you find the generated config under Nginx server. Caching only works once it is installed on the server.', WordPressCacheSettings::TEXT_DOMAIN); ?></p>
                     </section>
                 </div>
                 <div class="sympress-onboarding-modal__footer">
-                    <button type="button" class="button button-secondary" data-sympress-onboarding-prev disabled><?php echo esc_html__('Zurueck', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
+                    <button type="button" class="button button-secondary" data-sympress-onboarding-prev disabled><?php echo esc_html__('Back', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
                     <button type="button" class="button button-primary" data-sympress-onboarding-next><?php echo esc_html__('Weiter', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
                     <button type="button" class="button button-primary" data-sympress-onboarding-finish hidden><?php echo esc_html__('Empfohlene Einstellungen speichern', WordPressCacheSettings::TEXT_DOMAIN); ?></button>
                 </div>
             </div>
-        </div>
+        </dialog>
         <?php
     }
 
@@ -1360,9 +1359,8 @@ final readonly class SettingsPage
             .sympress-cache-admin [data-sympress-backend][hidden] { display: none; }
             .sympress-button-row { display: flex; flex-wrap: wrap; gap: 8px; }
             .sympress-save-bar .submit { margin: 0; padding: 0; }
-            .sympress-onboarding-modal[hidden] { display: none; }
-            .sympress-onboarding-modal { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; padding: 24px; }
-            .sympress-onboarding-modal__backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .38); }
+            .sympress-onboarding-modal { max-width: calc(100vw - 32px); padding: 0; border: 0; background: transparent; }
+            .sympress-onboarding-modal::backdrop { background: rgba(0, 0, 0, .38); }
             .sympress-onboarding-modal__dialog {
                 position: relative;
                 width: min(620px, 100%);
@@ -1665,17 +1663,13 @@ final readonly class SettingsPage
                     }
                 };
                 const open = () => {
-                    modal.hidden = false;
                     index = 0;
                     renderStep();
-                    modal.querySelector('button')?.focus();
-                };
-                const close = () => {
-                    modal.hidden = true;
+                    modal.showModal();
                 };
 
                 openButtons.forEach((button) => button.addEventListener('click', open));
-                closeButtons.forEach((button) => button.addEventListener('click', close));
+                closeButtons.forEach((button) => button.addEventListener('click', () => modal.close()));
                 prev?.addEventListener('click', () => {
                     index = Math.max(0, index - 1);
                     renderStep();
@@ -1701,11 +1695,6 @@ final readonly class SettingsPage
                         completed.value = '1';
                     }
                     form.requestSubmit ? form.requestSubmit() : form.submit();
-                });
-                document.addEventListener('keydown', (event) => {
-                    if (event.key === 'Escape' && !modal.hidden) {
-                        close();
-                    }
                 });
             })();
         </script>
